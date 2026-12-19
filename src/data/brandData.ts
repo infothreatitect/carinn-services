@@ -52,7 +52,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
   },
   {
     id: 'aura',
-    name: 'Honda Aura',
+    name: 'Hyundai Aura',
     category: 'Sedan',
     image: withBase('images/vehicles/aura.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
