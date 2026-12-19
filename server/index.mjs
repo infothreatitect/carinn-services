@@ -23,7 +23,7 @@ initDatabase();
 const app = express();
 const PORT = process.env.PORT || 5000;
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'carinn@2026';
+const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'admin';
 
 app.use(cors());
 app.use(express.json());

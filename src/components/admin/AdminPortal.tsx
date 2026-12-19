@@ -47,7 +47,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     bookingEnquiries,
     contactEnquiries,
     settings,
-    apiConnected,
     adminUser,
     loginAdmin,
     logoutAdmin,
@@ -134,7 +133,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     setShowAddVehicle(false);
   };
 
-  if (apiConnected && !adminUser) {
+  if (!adminUser) {
     return (
       <div className="min-h-screen bg-[#FAF6F0] flex items-center justify-center p-4">
         <div className="w-full max-w-md glass-card-light rounded-3xl p-8 space-y-6">

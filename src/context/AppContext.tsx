@@ -110,7 +110,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const [apiConnected, setApiConnected] = useState(false);
-  const [adminUser, setAdminUser] = useState<string | null>(null);
+  const [adminUser, setAdminUser] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('carinn_static_admin_v1') === 'admin' ? 'admin' : null;
+    } catch {
+      return null;
+    }
+  });
 
   const [bookingDraft, setBookingDraft] = useState<BookingDraft>(EMPTY_DRAFT);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
@@ -172,6 +178,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [settings]);
 
   const loginAdmin = async (username: string, password: string) => {
+    if (!apiConnected) {
+      if (username.trim() === 'admin' && password === 'admin') {
+        sessionStorage.setItem('carinn_static_admin_v1', 'admin');
+        setAdminUser('admin');
+        return;
+      }
+      throw new Error('Invalid username or password');
+    }
     const res = await api.adminLogin(username, password);
     setAdminToken(res.token);
     setAdminUser(res.username);
@@ -181,8 +195,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logoutAdmin = async () => {
+    sessionStorage.removeItem('carinn_static_admin_v1');
     try {
-      await api.adminLogout();
+      if (apiConnected) {
+        await api.adminLogout();
+      }
     } catch {
       // ignore
     }
