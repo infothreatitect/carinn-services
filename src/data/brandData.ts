@@ -1,8 +1,10 @@
 import { DutyPackage, Vehicle, WebsiteSettings } from '../types';
 
-export const BRAND_LOGO_PATH = '/images/carinn-logo.png';
-export const BRAND_LOGO_ORIGINAL_PATH = '/images/carinn-logo-original.png';
-export const HERO_IMAGE_PATH = '/images/hero-sedan.png';
+const withBase = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
+
+export const BRAND_LOGO_PATH = withBase('images/carinn-logo.png');
+export const BRAND_LOGO_ORIGINAL_PATH = withBase('images/carinn-logo-original.png');
+export const HERO_IMAGE_PATH = withBase('images/hero-sedan.png');
 
 export const INITIAL_SETTINGS: WebsiteSettings = {
   brandName: 'CARINN SERVICES',
@@ -19,7 +21,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'dzire',
     name: 'Maruti Suzuki Dzire',
     category: 'Sedan',
-    image: '/images/vehicles/dzire.png',
+    image: withBase('images/vehicles/dzire.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Refined compact sedan tailored for effortless city commutes, airport transfers, and punctual daily duties.',
@@ -30,7 +32,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'verna',
     name: 'Hyundai Verna',
     category: 'Sedan',
-    image: '/images/vehicles/verna.png',
+    image: withBase('images/vehicles/verna.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Executive sedan with poised road presence for corporate travel, VIP arrivals, and intercity journeys.',
@@ -41,7 +43,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'altis',
     name: 'Toyota Altis',
     category: 'Sedan',
-    image: '/images/vehicles/altis.png',
+    image: withBase('images/vehicles/altis.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Distinguished executive sedan offering composed highway stability and quiet cabin comfort.',
@@ -52,7 +54,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'aura',
     name: 'Honda Aura',
     category: 'Sedan',
-    image: '/images/vehicles/aura.png',
+    image: withBase('images/vehicles/aura.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Agile urban sedan designed for smooth metropolitan navigation and dependable daily transfers.',
@@ -63,7 +65,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'innova',
     name: 'Toyota Innova',
     category: 'SUV',
-    image: '/images/vehicles/innova.png',
+    image: withBase('images/vehicles/innova.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Spacious, dependable SUV built for long-distance outstation duties, family travel, and executive teams.',
@@ -74,7 +76,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'ertiga',
     name: 'Maruti Ertiga',
     category: 'SUV',
-    image: '/images/vehicles/ertiga.png',
+    image: withBase('images/vehicles/ertiga.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Versatile multi-utility SUV suited for group city itineraries, airport pickups, and regional travel.',
@@ -85,7 +87,7 @@ export const INITIAL_VEHICLES: Vehicle[] = [
     id: 'innova-crysta',
     name: 'Toyota Innova Crysta',
     category: 'SUV',
-    image: '/images/vehicles/innova-crysta.png',
+    image: withBase('images/vehicles/innova-crysta.png'),
     passengerPlaceholder: 'Confirmed on Enquiry',
     luggagePlaceholder: 'Confirmed on Enquiry',
     summary: 'Flagship touring SUV delivering elevated cabin comfort for corporate delegations and extended outstation journeys.',

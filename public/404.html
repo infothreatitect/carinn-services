@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>CARINN SERVICES</title>
+    <script>
+      (function () {
+        var base = '/carinn-services';
+        var pathname = window.location.pathname;
+        var routePath = pathname.indexOf(base) === 0 ? pathname.slice(base.length) : pathname;
+        if (!routePath || routePath[0] !== '/') {
+          routePath = '/' + (routePath || '');
+        }
+        var search = window.location.search ? '&' + window.location.search.slice(1) : '';
+        var target =
+          base +
+          '/?p=' +
+          encodeURIComponent(routePath) +
+          search +
+          window.location.hash;
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

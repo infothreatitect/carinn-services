@@ -25,15 +25,32 @@ const PAGE_PATHS: Record<DesktopPage, string> = {
   contact: '/contact',
 };
 
+const BASE_PATH = import.meta.env.BASE_URL.replace(/\/+$/, '');
+
+function toAppPath(route: string): string {
+  if (route === '/') {
+    return BASE_PATH ? `${BASE_PATH}/` : '/';
+  }
+  return `${BASE_PATH}${route}`;
+}
+
+function getNormalizedRoutePath(): string {
+  if (typeof window === 'undefined') return '/';
+  let path = window.location.pathname;
+  if (BASE_PATH && path.startsWith(BASE_PATH)) {
+    path = path.slice(BASE_PATH.length);
+  }
+  return path.replace(/\/+$/, '') || '/';
+}
+
 function isAdminPath(): boolean {
   if (typeof window === 'undefined') return false;
-  const path = window.location.pathname.replace(/\/+$/, '');
+  const path = getNormalizedRoutePath();
   return path === '/admin' || window.location.hash === '#admin';
 }
 
 function getDesktopPageFromPath(): DesktopPage {
-  if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const path = getNormalizedRoutePath();
   if (path === '/fleet') return 'fleet';
   if (path === '/packages') return 'packages';
   if (path === '/about') return 'about';
@@ -67,7 +84,7 @@ const MainRouter: React.FC = () => {
   }, []);
 
   const navigateTo = (page: DesktopPage) => {
-    const targetPath = PAGE_PATHS[page];
+    const targetPath = toAppPath(PAGE_PATHS[page]);
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
@@ -79,7 +96,7 @@ const MainRouter: React.FC = () => {
     return (
       <AdminPortal
         onExit={() => {
-          window.history.pushState({}, '', '/');
+          window.history.pushState({}, '', toAppPath('/'));
           setCurrentPage('home');
           setViewMode('desktop');
         }}

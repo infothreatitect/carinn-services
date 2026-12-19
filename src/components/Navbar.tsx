@@ -12,12 +12,14 @@ interface NavbarProps {
   onSwitchToMobileApp: () => void;
 }
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 const NAV_LINKS: { label: string; page: DesktopPage; href: string }[] = [
-  { label: 'Home', page: 'home', href: '/' },
-  { label: 'Fleet', page: 'fleet', href: '/fleet' },
-  { label: 'Packages', page: 'packages', href: '/packages' },
-  { label: 'About', page: 'about', href: '/about' },
-  { label: 'Contact', page: 'contact', href: '/contact' },
+  { label: 'Home', page: 'home', href: BASE_URL },
+  { label: 'Fleet', page: 'fleet', href: `${BASE_URL}fleet` },
+  { label: 'Packages', page: 'packages', href: `${BASE_URL}packages` },
+  { label: 'About', page: 'about', href: `${BASE_URL}about` },
+  { label: 'Contact', page: 'contact', href: `${BASE_URL}contact` },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -45,7 +47,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">
         <a
-          href="/"
+          href={BASE_URL}
           onClick={(e) => {
             e.preventDefault();
             onNavigate('home');

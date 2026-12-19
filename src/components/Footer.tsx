@@ -12,12 +12,13 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const { settings } = useApp();
 
+  const base = import.meta.env.BASE_URL;
   const links: { label: string; page: DesktopPage; href: string }[] = [
-    { label: 'Home', page: 'home', href: '/' },
-    { label: 'Fleet', page: 'fleet', href: '/fleet' },
-    { label: 'Duty Packages', page: 'packages', href: '/packages' },
-    { label: 'About Us', page: 'about', href: '/about' },
-    { label: 'Contact', page: 'contact', href: '/contact' },
+    { label: 'Home', page: 'home', href: base },
+    { label: 'Fleet', page: 'fleet', href: `${base}fleet` },
+    { label: 'Duty Packages', page: 'packages', href: `${base}packages` },
+    { label: 'About Us', page: 'about', href: `${base}about` },
+    { label: 'Contact', page: 'contact', href: `${base}contact` },
   ];
 
   return (

@@ -144,7 +144,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
             </motion.button>
 
             <motion.a
-              href="/fleet"
+              href={`${import.meta.env.BASE_URL}fleet`}
               whileHover={prefersReduced ? undefined : { scale: 1.03, y: -2 }}
               whileTap={prefersReduced ? undefined : { scale: 0.98 }}
               onClick={(e) => {
