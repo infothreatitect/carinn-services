@@ -93,9 +93,12 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [vehicles, setVehicles] = useState<Vehicle[]>(() =>
-    loadFromStorage(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES)
-  );
+  const [vehicles, setVehicles] = useState<Vehicle[]>(() => {
+    const stored = loadFromStorage(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES);
+    return stored.map((v) =>
+      v.id === 'aura' && v.name === 'Honda Aura' ? { ...v, name: 'Hyundai Aura' } : v
+    );
+  });
   const [packages, setPackages] = useState<DutyPackage[]>(() =>
     loadFromStorage(STORAGE_KEYS.PACKAGES, INITIAL_PACKAGES)
   );
