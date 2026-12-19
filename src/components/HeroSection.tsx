@@ -1,0 +1,260 @@
+import React, { useState } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { Calendar, Clock, Compass, MapPin, Navigation, Search, ArrowRight } from 'lucide-react';
+import { HERO_IMAGE_PATH } from '../data/brandData';
+import { useApp } from '../context/AppContext';
+import { JourneyType } from '../types';
+
+const JOURNEY_TYPES: JourneyType[] = [
+  'City Travel',
+  'Corporate / Business',
+  'Airport Transfer',
+  'Outstation',
+];
+
+interface HeroSectionProps {
+  onExploreFleet?: () => void;
+}
+
+export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
+  const { openBookingModal } = useApp();
+  const prefersReduced = useReducedMotion();
+  const { scrollY } = useScroll();
+  const yBg = useTransform(scrollY, [0, 650], [0, prefersReduced ? 0 : 110]);
+  const scaleBg = useTransform(scrollY, [0, 650], [1.05, prefersReduced ? 1.05 : 1.14]);
+  const opacityHeroText = useTransform(scrollY, [0, 420], [1, prefersReduced ? 1 : 0.25]);
+
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [dropLocation, setDropLocation] = useState('');
+  const [pickupDate, setPickupDate] = useState('');
+  const [pickupTime, setPickupTime] = useState('');
+  const [journeyType, setJourneyType] = useState<JourneyType>('City Travel');
+
+  const handleSearchRide = (e: React.FormEvent) => {
+    e.preventDefault();
+    openBookingModal(
+      {
+        pickupLocation,
+        dropLocation,
+        pickupDate,
+        pickupTime,
+        journeyType,
+      },
+      2
+    );
+  };
+
+  const containerVariants = {
+    hidden: {},
+    visible: {
+      transition: {
+        staggerChildren: prefersReduced ? 0 : 0.12,
+        delayChildren: prefersReduced ? 0 : 0.08,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] as const },
+    },
+  };
+
+  return (
+    <section id="home" className="relative min-h-[92vh] flex flex-col justify-between overflow-hidden bg-[#211A14]">
+      {/* Cinematic Parallax & Ken Burns Background */}
+      <motion.div
+        style={{ y: yBg, scale: scaleBg }}
+        initial={prefersReduced ? false : { scale: 1.14, opacity: 0.8 }}
+        animate={{ scale: 1.05, opacity: 1 }}
+        transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute inset-0 pointer-events-none will-change-transform"
+      >
+        <img
+          src={HERO_IMAGE_PATH}
+          alt="Luxury black executive sedan at golden hour"
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#211A14]/92 via-[#211A14]/68 to-[#211A14]/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#211A14] via-transparent to-[#211A14]/45" />
+      </motion.div>
+
+      {/* Ambient Golden-Hour Light Shimmer */}
+      {!prefersReduced && (
+        <motion.div
+          aria-hidden="true"
+          animate={{ x: ['-15%', '15%', '-15%'], opacity: [0.18, 0.32, 0.18] }}
+          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-24 right-1/4 w-[520px] h-[520px] rounded-full bg-[#C49A65]/20 blur-[130px] pointer-events-none"
+        />
+      )}
+
+      {/* Hero Copy */}
+      <motion.div
+        style={{ opacity: opacityHeroText }}
+        className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pt-28 sm:pt-36 lg:pt-40 pb-8"
+      >
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="max-w-2xl"
+        >
+          <motion.div
+            variants={itemVariants}
+            className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full glass-dark text-[#E9D3B3] text-xs font-medium tracking-[0.2em] uppercase mb-6"
+          >
+            <motion.span
+              animate={prefersReduced ? undefined : { scale: [1, 1.35, 1], opacity: [0.75, 1, 0.75] }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+              className="h-1.5 w-1.5 rounded-full bg-[#C49A65]"
+            />
+            PAN India Chauffeur-Driven Mobility
+          </motion.div>
+
+          <motion.h1
+            variants={itemVariants}
+            className="font-display font-bold text-4xl sm:text-6xl lg:text-[64px] leading-[1.06] tracking-tight text-[#FAF6F0]"
+          >
+            Every Journey
+            <br />
+            <span className="text-[#E9D3B3]">Deserves Excellence.</span>
+          </motion.h1>
+
+          <motion.p
+            variants={itemVariants}
+            className="mt-5 text-base sm:text-lg text-[#FAF6F0]/80 font-light max-w-xl leading-relaxed"
+          >
+            Premium travel. Thoughtful service. Wherever life takes you.
+          </motion.p>
+
+          <motion.div variants={itemVariants} className="mt-8 flex flex-wrap items-center gap-4">
+            <motion.button
+              type="button"
+              whileHover={prefersReduced ? undefined : { scale: 1.03, y: -2 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              onClick={() => openBookingModal({}, 1)}
+              className="gold-glow-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-sm tracking-wide cursor-pointer"
+            >
+              <span>Book Your Ride</span>
+              <ArrowRight className="w-4 h-4" />
+            </motion.button>
+
+            <motion.a
+              href="/fleet"
+              whileHover={prefersReduced ? undefined : { scale: 1.03, y: -2 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              onClick={(e) => {
+                if (onExploreFleet) {
+                  e.preventDefault();
+                  onExploreFleet();
+                }
+              }}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-[#E9D3B3]/40 text-[#FAF6F0] hover:bg-[#FAF6F0]/10 font-medium text-sm tracking-wide transition-colors"
+            >
+              <span>Explore Our Fleet</span>
+            </motion.a>
+          </motion.div>
+        </motion.div>
+      </motion.div>
+
+      {/* Frosted-Glass Horizontal Booking Search Panel */}
+      <div className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pb-10 sm:pb-14">
+        <motion.form
+          onSubmit={handleSearchRide}
+          initial={prefersReduced ? false : { opacity: 0, y: 32 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="glass-ivory rounded-3xl p-4 sm:p-5 lg:p-6"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#C49A65]" />
+                Pickup Location
+              </span>
+              <input
+                type="text"
+                placeholder="City, Airport, or Address"
+                value={pickupLocation}
+                onChange={(e) => setPickupLocation(e.target.value)}
+                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
+                <Navigation className="w-3.5 h-3.5 text-[#C49A65]" />
+                Drop Location
+              </span>
+              <input
+                type="text"
+                placeholder="Destination City or Venue"
+                value={dropLocation}
+                onChange={(e) => setDropLocation(e.target.value)}
+                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#C49A65]" />
+                Pickup Date
+              </span>
+              <input
+                type="date"
+                value={pickupDate}
+                onChange={(e) => setPickupDate(e.target.value)}
+                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#C49A65]" />
+                Pickup Time
+              </span>
+              <input
+                type="time"
+                value={pickupTime}
+                onChange={(e) => setPickupTime(e.target.value)}
+                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5 text-[#C49A65]" />
+                Journey Type
+              </span>
+              <select
+                value={journeyType}
+                onChange={(e) => setJourneyType(e.target.value as JourneyType)}
+                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+              >
+                {JOURNEY_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <motion.button
+              type="submit"
+              whileHover={prefersReduced ? undefined : { scale: 1.02 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              className="gold-glow-btn w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-sm py-3 px-5 cursor-pointer transition-colors"
+            >
+              <Search className="w-4 h-4 text-[#C49A65]" />
+              <span>Search Ride</span>
+            </motion.button>
+          </div>
+        </motion.form>
+      </div>
+    </section>
+  );
+};

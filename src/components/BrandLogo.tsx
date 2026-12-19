@@ -1,0 +1,61 @@
+import React from 'react';
+import { BRAND_LOGO_PATH } from '../data/brandData';
+
+interface BrandLogoProps {
+  variant?: 'light' | 'dark';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  showWordmark?: boolean;
+  className?: string;
+}
+
+const SIZE_MAP = {
+  sm: 'h-10 w-10',
+  md: 'h-12 w-12',
+  lg: 'h-16 w-16',
+  xl: 'h-28 w-28',
+};
+
+export const BrandLogo: React.FC<BrandLogoProps> = ({
+  variant = 'light',
+  size = 'md',
+  showWordmark = true,
+  className = '',
+}) => {
+  const isDark = variant === 'dark';
+
+  return (
+    <div className={`inline-flex items-center gap-3 select-none ${className}`}>
+      <div
+        className={`${SIZE_MAP[size]} shrink-0 rounded-full p-0.5 flex items-center justify-center overflow-hidden transition-transform duration-300 ${
+          isDark
+            ? 'bg-[#FAF6F0] ring-1 ring-[#C49A65]/60 shadow-[0_6px_20px_rgba(0,0,0,0.45)]'
+            : 'bg-[#FAF6F0] ring-1 ring-[#C49A65]/40 shadow-[0_4px_14px_rgba(33,26,20,0.08)]'
+        }`}
+      >
+        <img
+          src={BRAND_LOGO_PATH}
+          alt="CARINN SERVICES Official Logo"
+          className="h-full w-full object-contain rounded-full"
+        />
+      </div>
+      {showWordmark && (
+        <div className="flex flex-col leading-none">
+          <span
+            className={`font-display font-bold tracking-[0.12em] sm:tracking-[0.16em] text-xs sm:text-base whitespace-nowrap ${
+              isDark ? 'text-[#FAF6F0]' : 'text-[#211A14]'
+            }`}
+          >
+            CARINN SERVICES
+          </span>
+          <span
+            className={`mt-1 text-[8px] sm:text-[10px] tracking-[0.18em] sm:tracking-[0.24em] font-medium uppercase whitespace-nowrap ${
+              isDark ? 'text-[#E9D3B3]' : 'text-[#817466]'
+            }`}
+          >
+            CARE FOR EVERY RIDE
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};

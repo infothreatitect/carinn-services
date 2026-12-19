@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --color-espresso: #211A14;
+  --color-bronze: #493323;
+  --color-champagne: #C49A65;
+  --color-soft-gold: #E9D3B3;
+  --color-ivory: #FAF6F0;
+  --color-muted: #817466;
+  --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #FAF6F0;
+    color: #211A14;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
+
+/* Luxury Glassmorphism Utilities */
+.glass-ivory {
+  background: rgba(250, 246, 240, 0.78);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(196, 154, 101, 0.28);
+  box-shadow: 0 20px 50px -15px rgba(33, 26, 20, 0.14);
+}
+
+.glass-dark {
+  background: rgba(33, 26, 20, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(196, 154, 101, 0.25);
+  box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.35);
+}
+
+.glass-card-light {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(196, 154, 101, 0.25);
+  box-shadow: 0 12px 36px -12px rgba(33, 26, 20, 0.1);
+}
+
+.gold-glow-btn {
+  box-shadow: 0 8px 28px -6px rgba(196, 154, 101, 0.45);
+  transition: box-shadow 0.3s ease, transform 0.25s ease, background-color 0.25s ease;
+}
+
+.gold-glow-btn:hover {
+  box-shadow: 0 12px 36px -4px rgba(196, 154, 101, 0.65);
+}
+
+/* Safe area padding for mobile bottom nav */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Hide scrollbars cleanly where desired */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
