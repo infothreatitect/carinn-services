@@ -1,4 +1,4 @@
-import { BookingDraft, DutyPackage, JourneyType, Vehicle } from '../types';
+import type { BookingDraft, DutyPackage, JourneyType, Vehicle } from '../types';
 
 export const SELECTED_VEHICLE_STORAGE_KEY = 'carinn_selected_vehicle';
 export const BOOKING_DRAFT_STORAGE_KEY = 'carinn_booking_draft';
