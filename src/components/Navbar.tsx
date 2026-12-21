@@ -41,7 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header
       className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 ${
         scrolled
-          ? 'bg-[#211A14]/88 backdrop-blur-xl border-b border-[#C49A65]/25 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.28)]'
+          ? 'bg-[#211A14]/96 backdrop-blur-xl border-b border-[#C49A65]/25 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.28)]'
           : 'bg-gradient-to-b from-[#211A14]/75 via-[#211A14]/40 to-transparent py-5'
       }`}
     >

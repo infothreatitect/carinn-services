@@ -254,7 +254,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           </button>
           <a
             href={`tel:+91${settings.phone.replace(/^0/, '')}`}
-            className="gold-glow-btn px-4 py-2 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] text-xs font-semibold tracking-wide flex items-center gap-1.5"
+            className="gold-glow-btn px-4 py-2 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] text-xs font-semibold tracking-wide flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Phone className="w-3.5 h-3.5" />
             <span>Call Now</span>
