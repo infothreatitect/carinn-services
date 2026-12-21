@@ -14,6 +14,16 @@ import {
   INITIAL_VEHICLES,
 } from '../data/brandData';
 import { api, getAdminToken, setAdminToken } from '../services/api';
+import {
+  clearBookingDraftFromSession,
+  getMaxAllowedBookingStep,
+  loadBookingDraftFromSession,
+  loadSelectedVehicleFromSession,
+  sanitizeBookingDraft,
+  saveBookingDraftToSession,
+  saveSelectedVehicleToSession,
+  validateAllBookingSteps,
+} from '../utils/bookingValidation';
 
 interface AppContextValue {
   vehicles: Vehicle[];
@@ -121,7 +131,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  const [bookingDraft, setBookingDraft] = useState<BookingDraft>(EMPTY_DRAFT);
+  const [bookingDraft, setBookingDraft] = useState<BookingDraft>(() => {
+    const savedDraft = loadBookingDraftFromSession();
+    const activeVehicles = vehicles.filter((v) => v.active);
+    const savedVehicle = loadSelectedVehicleFromSession(activeVehicles);
+    const merged: BookingDraft = {
+      ...EMPTY_DRAFT,
+      ...(savedDraft || {}),
+    };
+    const mergedVehicleValid = activeVehicles.some((v) => v.id === merged.vehicleId);
+    if (!mergedVehicleValid) {
+      merged.vehicleId = savedVehicle?.id || '';
+    } else {
+      const matched = activeVehicles.find((v) => v.id === merged.vehicleId);
+      if (matched) saveSelectedVehicleToSession(matched);
+    }
+    return merged;
+  });
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [bookingModalStep, setBookingModalStep] = useState(1);
   const [selectedVehicleForDetails, setSelectedVehicleForDetails] = useState<Vehicle | null>(null);
@@ -180,6 +206,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
   }, [settings]);
 
+  useEffect(() => {
+    saveBookingDraftToSession(bookingDraft);
+    if (bookingDraft.vehicleId) {
+      const matched = vehicles.find((v) => v.active && v.id === bookingDraft.vehicleId);
+      if (matched) {
+        saveSelectedVehicleToSession(matched);
+      }
+    }
+  }, [bookingDraft, vehicles]);
+
+  useEffect(() => {
+    const activeVehicles = vehicles.filter((v) => v.active);
+    const activePackages = packages.filter((p) => p.active);
+    setBookingDraft((prev) => {
+      let nextVehicleId = prev.vehicleId;
+      if (nextVehicleId && !activeVehicles.some((v) => v.id === nextVehicleId)) {
+        nextVehicleId = '';
+      }
+      if (!nextVehicleId) {
+        const restored = loadSelectedVehicleFromSession(activeVehicles);
+        if (restored) {
+          nextVehicleId = restored.id;
+        }
+      }
+      const nextPackageId =
+        prev.packageId && !activePackages.some((p) => p.id === prev.packageId)
+          ? ''
+          : prev.packageId;
+
+      if (nextVehicleId === prev.vehicleId && nextPackageId === prev.packageId) {
+        return prev;
+      }
+      return {
+        ...prev,
+        vehicleId: nextVehicleId,
+        packageId: nextPackageId,
+      };
+    });
+  }, [vehicles, packages]);
+
   const loginAdmin = async (username: string, password: string) => {
     if (!apiConnected) {
       if (username.trim() === 'admin' && password === 'admin') {
@@ -210,13 +276,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAdminUser(null);
   };
 
-  const resetBookingDraft = () => setBookingDraft(EMPTY_DRAFT);
+  const resetBookingDraft = () => {
+    clearBookingDraftFromSession();
+    const activeVehicles = vehicles.filter((v) => v.active);
+    const sessionVehicle = loadSelectedVehicleFromSession(activeVehicles);
+    setBookingDraft({
+      ...EMPTY_DRAFT,
+      vehicleId: sessionVehicle?.id || '',
+    });
+  };
 
   const openBookingModal = (prefill?: Partial<BookingDraft>, initialStep = 1) => {
-    if (prefill) {
-      setBookingDraft((prev) => ({ ...prev, ...prefill }));
+    const activeVehicles = vehicles.filter((v) => v.active);
+    const activePackages = packages.filter((p) => p.active);
+
+    const nextDraft: BookingDraft = {
+      ...bookingDraft,
+      ...(prefill || {}),
+    };
+
+    if (prefill?.vehicleId) {
+      const matched = activeVehicles.find((v) => v.id === prefill.vehicleId);
+      if (matched) {
+        saveSelectedVehicleToSession(matched);
+      } else {
+        nextDraft.vehicleId = '';
+      }
+    } else if (!nextDraft.vehicleId || !activeVehicles.some((v) => v.id === nextDraft.vehicleId)) {
+      const sessionVehicle = loadSelectedVehicleFromSession(activeVehicles);
+      nextDraft.vehicleId = sessionVehicle?.id || '';
     }
-    setBookingModalStep(initialStep);
+
+    const maxAllowed = getMaxAllowedBookingStep(nextDraft, activeVehicles, activePackages);
+    const safeStep = Math.max(1, Math.min(initialStep, maxAllowed));
+
+    setBookingDraft(nextDraft);
+    setBookingModalStep(safeStep);
     setIsBookingModalOpen(true);
   };
 
@@ -225,30 +320,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const submitBookingEnquiry = async (draft: BookingDraft): Promise<BookingEnquiry> => {
+    const activeVehicles = vehicles.filter((v) => v.active);
+    const activePackages = packages.filter((p) => p.active);
+    const cleanDraft = sanitizeBookingDraft(draft);
+    const check = validateAllBookingSteps(cleanDraft, activeVehicles, activePackages);
+    if (!check.valid) {
+      throw new Error('Please complete all required booking details before submitting.');
+    }
+
     if (apiConnected) {
-      const created = await api.createBooking(draft);
+      const created = await api.createBooking(cleanDraft);
       setBookingEnquiries((prev) => [created, ...prev]);
       return created;
     }
-    const vehicle = vehicles.find((v) => v.id === draft.vehicleId);
-    const pkg = packages.find((p) => p.id === draft.packageId);
+    const vehicle = activeVehicles.find((v) => v.id === cleanDraft.vehicleId);
+    const pkg = activePackages.find((p) => p.id === cleanDraft.packageId);
     const enquiry: BookingEnquiry = {
       id: generateEnquiryId('CRN'),
       createdAt: new Date().toISOString(),
       status: 'New',
-      pickupLocation: draft.pickupLocation,
-      dropLocation: draft.dropLocation,
-      pickupDate: draft.pickupDate,
-      pickupTime: draft.pickupTime,
-      journeyType: draft.journeyType,
-      vehicleId: draft.vehicleId,
+      pickupLocation: cleanDraft.pickupLocation,
+      dropLocation: cleanDraft.dropLocation,
+      pickupDate: cleanDraft.pickupDate,
+      pickupTime: cleanDraft.pickupTime,
+      journeyType: cleanDraft.journeyType,
+      vehicleId: cleanDraft.vehicleId,
       vehicleName: vehicle?.name || 'To Be Assigned',
-      packageId: draft.packageId,
+      packageId: cleanDraft.packageId,
       packageTitle: pkg?.title || 'Custom Duty',
-      customerName: draft.customerName,
-      customerMobile: draft.customerMobile,
-      customerEmail: draft.customerEmail,
-      specialRequirements: draft.specialRequirements,
+      customerName: cleanDraft.customerName,
+      customerMobile: cleanDraft.customerMobile,
+      customerEmail: cleanDraft.customerEmail,
+      specialRequirements: cleanDraft.specialRequirements,
     };
     setBookingEnquiries((prev) => [enquiry, ...prev]);
     return enquiry;

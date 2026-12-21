@@ -250,15 +250,65 @@ app.get('/api/bookings', (_req, res) => {
 
 app.post('/api/bookings', async (req, res) => {
   const body = req.body || {};
-  if (!body.customerName || !body.customerMobile) {
-    return res.status(400).json({ error: 'Customer name and mobile number are required' });
+  const pickupLocation = typeof body.pickupLocation === 'string' ? body.pickupLocation.trim() : '';
+  const dropLocation = typeof body.dropLocation === 'string' ? body.dropLocation.trim() : '';
+  const pickupDate = typeof body.pickupDate === 'string' ? body.pickupDate.trim() : '';
+  const pickupTime = typeof body.pickupTime === 'string' ? body.pickupTime.trim() : '';
+  const journeyType = typeof body.journeyType === 'string' ? body.journeyType.trim() : '';
+  const vehicleId = typeof body.vehicleId === 'string' ? body.vehicleId.trim() : '';
+  const packageId = typeof body.packageId === 'string' ? body.packageId.trim() : '';
+  const customerName = typeof body.customerName === 'string' ? body.customerName.trim() : '';
+  const customerMobile = typeof body.customerMobile === 'string' ? body.customerMobile.trim() : '';
+  const customerEmail = typeof body.customerEmail === 'string' ? body.customerEmail.trim() : '';
+  const specialRequirements =
+    typeof body.specialRequirements === 'string' ? body.specialRequirements.trim() : '';
+
+  const validJourneyTypes = ['City Travel', 'Corporate / Business', 'Airport Transfer', 'Outstation'];
+  const fieldErrors = {};
+  if (pickupLocation.length < 2) fieldErrors.pickupLocation = 'Pickup location is required.';
+  if (dropLocation.length < 2) fieldErrors.dropLocation = 'Drop location is required.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(pickupDate)) {
+    fieldErrors.pickupDate = 'Valid pickup date is required.';
+  } else {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (pickupDate < todayIso) fieldErrors.pickupDate = 'Pickup date cannot be in the past.';
   }
-  const vehicle = body.vehicleId
-    ? db.prepare('SELECT name FROM vehicles WHERE id = ?').get(body.vehicleId)
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(pickupTime)) {
+    fieldErrors.pickupTime = 'Valid pickup time is required.';
+  }
+  if (!validJourneyTypes.includes(journeyType)) {
+    fieldErrors.journeyType = 'Valid journey type is required.';
+  }
+
+  const vehicle = vehicleId
+    ? db.prepare('SELECT id, name FROM vehicles WHERE id = ? AND active = 1').get(vehicleId)
     : null;
-  const pkg = body.packageId
-    ? db.prepare('SELECT title FROM packages WHERE id = ?').get(body.packageId)
+  if (!vehicle) fieldErrors.vehicleId = 'Valid active vehicle is required.';
+
+  const pkg = packageId
+    ? db.prepare('SELECT id, title FROM packages WHERE id = ? AND active = 1').get(packageId)
     : null;
+  if (!pkg) fieldErrors.packageId = 'Valid active duty package is required.';
+
+  if (customerName.length < 2) fieldErrors.customerName = 'Customer full name is required.';
+  const phoneDigits = customerMobile.replace(/\D/g, '');
+  if (!/^[+\d\s\-()]+$/.test(customerMobile) || phoneDigits.length < 10 || phoneDigits.length > 15) {
+    fieldErrors.customerMobile = 'Valid mobile number is required.';
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customerEmail)) {
+    fieldErrors.customerEmail = 'Valid email address is required.';
+  }
+  if (!specialRequirements) {
+    fieldErrors.specialRequirements = 'Special requirements are required.';
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return res.status(400).json({
+      error: Object.values(fieldErrors)[0],
+      fieldErrors,
+    });
+  }
 
   const id = generateEnquiryId('CRN');
   const createdAt = new Date().toISOString();
@@ -272,19 +322,19 @@ app.post('/api/bookings', async (req, res) => {
     id,
     createdAt,
     'New',
-    body.pickupLocation || '',
-    body.dropLocation || '',
-    body.pickupDate || '',
-    body.pickupTime || '',
-    body.journeyType || 'City Travel',
-    body.vehicleId || '',
-    vehicle?.name || body.vehicleName || 'To Be Assigned',
-    body.packageId || '',
-    pkg?.title || body.packageTitle || 'Custom Duty',
-    body.customerName,
-    body.customerMobile,
-    body.customerEmail || '',
-    body.specialRequirements || ''
+    pickupLocation,
+    dropLocation,
+    pickupDate,
+    pickupTime,
+    journeyType,
+    vehicle.id,
+    vehicle.name,
+    pkg.id,
+    pkg.title,
+    customerName,
+    customerMobile,
+    customerEmail,
+    specialRequirements
   );
   const created = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
   const notifications = await dispatchBookingNotifications(created, getSiteSettings());

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -10,8 +11,17 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BookingEnquiry, JourneyType } from '../types';
+import { BookingDraft, BookingEnquiry, JourneyType } from '../types';
 import { BrandLogo } from './BrandLogo';
+import {
+  BookingFieldErrors,
+  BookingFieldName,
+  clearBookingDraftFromSession,
+  getMaxAllowedBookingStep,
+  getTodayLocalIsoDate,
+  validateAllBookingSteps,
+  validateBookingStep,
+} from '../utils/bookingValidation';
 
 const STEPS = [
   'Journey Details',
@@ -45,25 +55,146 @@ export const BookingModal: React.FC = () => {
   } = useApp();
 
   const [confirmedEnquiry, setConfirmedEnquiry] = useState<BookingEnquiry | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<BookingFieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const stepContentRef = useRef<HTMLDivElement | null>(null);
 
   const activeVehicles = vehicles.filter((v) => v.active);
   const activePackages = packages.filter((p) => p.active);
 
   const selectedVehicle = activeVehicles.find((v) => v.id === bookingDraft.vehicleId);
   const selectedPackage = activePackages.find((p) => p.id === bookingDraft.packageId);
+  const maxAllowedStep = getMaxAllowedBookingStep(bookingDraft, activeVehicles, activePackages);
+  const todayIso = getTodayLocalIsoDate();
+
+  useEffect(() => {
+    if (!isBookingModalOpen) {
+      setFieldErrors({});
+      setSubmitError(null);
+      setIsSubmitting(false);
+    }
+  }, [isBookingModalOpen]);
+
+  const focusFirstInvalidField = (errors: BookingFieldErrors) => {
+    const firstKey = Object.keys(errors)[0];
+    if (!firstKey || !stepContentRef.current) return;
+    requestAnimationFrame(() => {
+      const target = stepContentRef.current?.querySelector<HTMLElement>(
+        `[data-booking-field="${firstKey}"]`
+      );
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  const updateDraftField = <K extends keyof BookingDraft>(field: K, value: BookingDraft[K]) => {
+    const nextDraft = { ...bookingDraft, [field]: value };
+    setBookingDraft(nextDraft);
+    setSubmitError(null);
+    if (fieldErrors[field as BookingFieldName]) {
+      const nextStepErrors = validateBookingStep(
+        bookingModalStep,
+        nextDraft,
+        activeVehicles,
+        activePackages
+      );
+      setFieldErrors((prev) => {
+        const updated = { ...prev };
+        if (nextStepErrors[field as BookingFieldName]) {
+          updated[field as BookingFieldName] = nextStepErrors[field as BookingFieldName];
+        } else {
+          delete updated[field as BookingFieldName];
+        }
+        return updated;
+      });
+    }
+  };
 
   const handleClose = () => {
+    if (isSubmitting) return;
     closeBookingModal();
+    setFieldErrors({});
+    setSubmitError(null);
     if (confirmedEnquiry) {
       setConfirmedEnquiry(null);
       resetBookingDraft();
     }
   };
 
+  const handleContinue = () => {
+    const errors = validateBookingStep(
+      bookingModalStep,
+      bookingDraft,
+      activeVehicles,
+      activePackages
+    );
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstInvalidField(errors);
+      return;
+    }
+    setFieldErrors({});
+    setSubmitError(null);
+    setBookingModalStep((s) => Math.min(5, s + 1));
+  };
+
+  const handleStepSelect = (targetStep: number) => {
+    if (targetStep === bookingModalStep) return;
+    if (targetStep < bookingModalStep) {
+      setFieldErrors({});
+      setSubmitError(null);
+      setBookingModalStep(targetStep);
+      return;
+    }
+    if (targetStep <= maxAllowedStep) {
+      setFieldErrors({});
+      setSubmitError(null);
+      setBookingModalStep(targetStep);
+      return;
+    }
+    const errors = validateBookingStep(
+      bookingModalStep,
+      bookingDraft,
+      activeVehicles,
+      activePackages
+    );
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstInvalidField(errors);
+    }
+  };
+
   const handleConfirmSubmit = async () => {
-    const record = await submitBookingEnquiry(bookingDraft);
-    setConfirmedEnquiry(record);
-    setBookingModalStep(6);
+    if (isSubmitting) return;
+    setSubmitError(null);
+
+    const validation = validateAllBookingSteps(bookingDraft, activeVehicles, activePackages);
+    if (!validation.valid && validation.firstInvalidStep !== null) {
+      setFieldErrors(validation.errors);
+      setBookingModalStep(validation.firstInvalidStep);
+      setSubmitError('Please complete all required fields before submitting.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const record = await submitBookingEnquiry(bookingDraft);
+      clearBookingDraftFromSession();
+      setConfirmedEnquiry(record);
+      setFieldErrors({});
+      setBookingModalStep(6);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to submit your booking enquiry. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const buildWhatsAppLink = (enq: BookingEnquiry) => {
@@ -120,8 +251,21 @@ export const BookingModal: React.FC = () => {
                     const stepNum = idx + 1;
                     const done = bookingModalStep > stepNum;
                     const current = bookingModalStep === stepNum;
+                    const canNavigate = stepNum <= bookingModalStep || stepNum <= maxAllowedStep;
                     return (
-                      <div key={label} className="flex items-center gap-2 shrink-0">
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={!canNavigate}
+                        aria-current={current ? 'step' : undefined}
+                        aria-disabled={!canNavigate}
+                        onClick={() => handleStepSelect(stepNum)}
+                        className={`flex items-center gap-2 shrink-0 rounded-full py-1 pr-2 transition-opacity ${
+                          canNavigate
+                            ? 'cursor-pointer hover:opacity-85'
+                            : 'cursor-not-allowed opacity-55'
+                        }`}
+                      >
                         <span
                           className={`h-6 w-6 rounded-full text-xs font-bold flex items-center justify-center ${
                             done
@@ -140,7 +284,7 @@ export const BookingModal: React.FC = () => {
                         >
                           {label}
                         </span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -148,7 +292,7 @@ export const BookingModal: React.FC = () => {
             )}
 
             {/* Step Content */}
-            <div className="p-6 sm:p-8 max-h-[75vh] overflow-y-auto">
+            <div ref={stepContentRef} className="p-6 sm:p-8 max-h-[75vh] overflow-y-auto">
               {/* STEP 1: Journey Details */}
               {bookingModalStep === 1 && (
                 <div className="space-y-4">
@@ -157,7 +301,7 @@ export const BookingModal: React.FC = () => {
                       Journey Details
                     </h3>
                     <p className="text-sm text-[#817466]">
-                      Share your pickup, destination, and schedule for your enquiry.
+                      Share your pickup, destination, and schedule for your enquiry. All fields marked * are required.
                     </p>
                   </div>
 
@@ -167,61 +311,106 @@ export const BookingModal: React.FC = () => {
                       <input
                         type="text"
                         required
+                        data-booking-field="pickupLocation"
+                        aria-invalid={Boolean(fieldErrors.pickupLocation)}
                         value={bookingDraft.pickupLocation}
-                        onChange={(e) =>
-                          setBookingDraft((p) => ({ ...p, pickupLocation: e.target.value }))
-                        }
+                        onChange={(e) => updateDraftField('pickupLocation', e.target.value)}
                         placeholder="City, Airport, or Address"
-                        className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                          fieldErrors.pickupLocation
+                            ? 'border-red-500 ring-1 ring-red-500/30'
+                            : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                        }`}
                       />
+                      {fieldErrors.pickupLocation && (
+                        <span className="text-xs font-medium text-red-600">
+                          {fieldErrors.pickupLocation}
+                        </span>
+                      )}
                     </label>
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Drop Location *</span>
                       <input
                         type="text"
                         required
+                        data-booking-field="dropLocation"
+                        aria-invalid={Boolean(fieldErrors.dropLocation)}
                         value={bookingDraft.dropLocation}
-                        onChange={(e) =>
-                          setBookingDraft((p) => ({ ...p, dropLocation: e.target.value }))
-                        }
+                        onChange={(e) => updateDraftField('dropLocation', e.target.value)}
                         placeholder="Destination City or Venue"
-                        className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                          fieldErrors.dropLocation
+                            ? 'border-red-500 ring-1 ring-red-500/30'
+                            : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                        }`}
                       />
+                      {fieldErrors.dropLocation && (
+                        <span className="text-xs font-medium text-red-600">
+                          {fieldErrors.dropLocation}
+                        </span>
+                      )}
                     </label>
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Pickup Date *</span>
                       <input
                         type="date"
+                        required
+                        min={todayIso}
+                        data-booking-field="pickupDate"
+                        aria-invalid={Boolean(fieldErrors.pickupDate)}
                         value={bookingDraft.pickupDate}
-                        onChange={(e) =>
-                          setBookingDraft((p) => ({ ...p, pickupDate: e.target.value }))
-                        }
-                        className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                        onChange={(e) => updateDraftField('pickupDate', e.target.value)}
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                          fieldErrors.pickupDate
+                            ? 'border-red-500 ring-1 ring-red-500/30'
+                            : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                        }`}
                       />
+                      {fieldErrors.pickupDate && (
+                        <span className="text-xs font-medium text-red-600">
+                          {fieldErrors.pickupDate}
+                        </span>
+                      )}
                     </label>
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Pickup Time *</span>
                       <input
                         type="time"
+                        required
+                        data-booking-field="pickupTime"
+                        aria-invalid={Boolean(fieldErrors.pickupTime)}
                         value={bookingDraft.pickupTime}
-                        onChange={(e) =>
-                          setBookingDraft((p) => ({ ...p, pickupTime: e.target.value }))
-                        }
-                        className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                        onChange={(e) => updateDraftField('pickupTime', e.target.value)}
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                          fieldErrors.pickupTime
+                            ? 'border-red-500 ring-1 ring-red-500/30'
+                            : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                        }`}
                       />
+                      {fieldErrors.pickupTime && (
+                        <span className="text-xs font-medium text-red-600">
+                          {fieldErrors.pickupTime}
+                        </span>
+                      )}
                     </label>
                   </div>
 
                   <div>
                     <span className="block text-xs font-semibold text-[#493323] mb-2">
-                      Journey Type
+                      Journey Type *
                     </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div
+                      data-booking-field="journeyType"
+                      tabIndex={-1}
+                      className={`grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-2xl ${
+                        fieldErrors.journeyType ? 'p-2 border border-red-500 bg-red-50/40' : ''
+                      }`}
+                    >
                       {JOURNEY_TYPES.map((jt) => (
                         <button
                           key={jt}
                           type="button"
-                          onClick={() => setBookingDraft((p) => ({ ...p, journeyType: jt }))}
+                          onClick={() => updateDraftField('journeyType', jt)}
                           className={`py-2.5 px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
                             bookingDraft.journeyType === jt
                               ? 'bg-[#211A14] text-[#FAF6F0] border-[#211A14]'
@@ -232,6 +421,11 @@ export const BookingModal: React.FC = () => {
                         </button>
                       ))}
                     </div>
+                    {fieldErrors.journeyType && (
+                      <span className="text-xs font-medium text-red-600 mt-1.5 block">
+                        {fieldErrors.journeyType}
+                      </span>
+                    )}
                   </div>
                 </div>
               )}
@@ -241,21 +435,50 @@ export const BookingModal: React.FC = () => {
                 <div className="space-y-4">
                   <div>
                     <h3 className="font-display font-bold text-2xl text-[#211A14]">
-                      Select Preferred Vehicle
+                      Select Preferred Vehicle *
                     </h3>
                     <p className="text-sm text-[#817466]">
                       Choose from our Sedan & SUV fleet. Availability is confirmed upon enquiry.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {selectedVehicle && (
+                    <div className="rounded-2xl bg-[#211A14] text-[#FAF6F0] p-3.5 border border-[#C49A65]/50 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={selectedVehicle.image}
+                          alt={selectedVehicle.name}
+                          className="w-16 h-11 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <span className="text-[10px] uppercase tracking-widest font-semibold text-[#E9D3B3] block">
+                            Selected Vehicle · {selectedVehicle.category}
+                          </span>
+                          <p className="font-display font-bold text-sm truncate">
+                            {selectedVehicle.name}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-[#C49A65] text-[#211A14] shrink-0">
+                        Active Selection
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    data-booking-field="vehicleId"
+                    tabIndex={-1}
+                    className={`grid grid-cols-1 sm:grid-cols-2 gap-3.5 rounded-2xl ${
+                      fieldErrors.vehicleId ? 'p-2.5 border border-red-500 bg-red-50/40' : ''
+                    }`}
+                  >
                     {activeVehicles.map((v) => {
                       const selected = bookingDraft.vehicleId === v.id;
                       return (
                         <button
                           key={v.id}
                           type="button"
-                          onClick={() => setBookingDraft((p) => ({ ...p, vehicleId: v.id }))}
+                          onClick={() => updateDraftField('vehicleId', v.id)}
                           className={`text-left rounded-2xl p-3 border transition-all flex items-center gap-3.5 cursor-pointer ${
                             selected
                               ? 'bg-[#211A14] text-[#FAF6F0] border-[#C49A65] shadow-lg'
@@ -288,6 +511,11 @@ export const BookingModal: React.FC = () => {
                       );
                     })}
                   </div>
+                  {fieldErrors.vehicleId && (
+                    <span className="text-xs font-medium text-red-600 block">
+                      {fieldErrors.vehicleId}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -296,21 +524,27 @@ export const BookingModal: React.FC = () => {
                 <div className="space-y-4">
                   <div>
                     <h3 className="font-display font-bold text-2xl text-[#211A14]">
-                      Select Duty Package
+                      Select Duty Package *
                     </h3>
                     <p className="text-sm text-[#817466]">
                       All duty tariffs are shared upon enquiry confirmation.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3.5">
+                  <div
+                    data-booking-field="packageId"
+                    tabIndex={-1}
+                    className={`grid grid-cols-1 gap-3.5 rounded-2xl ${
+                      fieldErrors.packageId ? 'p-2.5 border border-red-500 bg-red-50/40' : ''
+                    }`}
+                  >
                     {activePackages.map((pkg) => {
                       const selected = bookingDraft.packageId === pkg.id;
                       return (
                         <button
                           key={pkg.id}
                           type="button"
-                          onClick={() => setBookingDraft((p) => ({ ...p, packageId: pkg.id }))}
+                          onClick={() => updateDraftField('packageId', pkg.id)}
                           className={`text-left rounded-2xl p-5 border transition-all flex items-center justify-between gap-4 cursor-pointer ${
                             selected
                               ? 'bg-[#211A14] text-[#FAF6F0] border-[#C49A65] shadow-lg'
@@ -343,6 +577,11 @@ export const BookingModal: React.FC = () => {
                       );
                     })}
                   </div>
+                  {fieldErrors.packageId && (
+                    <span className="text-xs font-medium text-red-600 block">
+                      {fieldErrors.packageId}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -354,7 +593,7 @@ export const BookingModal: React.FC = () => {
                       Customer Details
                     </h3>
                     <p className="text-sm text-[#817466]">
-                      Provide your contact details so our concierge can confirm your ride.
+                      Provide your contact details so our concierge can confirm your ride. All fields marked * are required.
                     </p>
                   </div>
 
@@ -364,53 +603,93 @@ export const BookingModal: React.FC = () => {
                       <input
                         type="text"
                         required
+                        data-booking-field="customerName"
+                        aria-invalid={Boolean(fieldErrors.customerName)}
                         value={bookingDraft.customerName}
-                        onChange={(e) =>
-                          setBookingDraft((p) => ({ ...p, customerName: e.target.value }))
-                        }
+                        onChange={(e) => updateDraftField('customerName', e.target.value)}
                         placeholder="Your full name"
-                        className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                          fieldErrors.customerName
+                            ? 'border-red-500 ring-1 ring-red-500/30'
+                            : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                        }`}
                       />
+                      {fieldErrors.customerName && (
+                        <span className="text-xs font-medium text-red-600">
+                          {fieldErrors.customerName}
+                        </span>
+                      )}
                     </label>
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Mobile Number *</span>
                       <input
                         type="tel"
                         required
+                        data-booking-field="customerMobile"
+                        aria-invalid={Boolean(fieldErrors.customerMobile)}
                         value={bookingDraft.customerMobile}
-                        onChange={(e) =>
-                          setBookingDraft((p) => ({ ...p, customerMobile: e.target.value }))
-                        }
+                        onChange={(e) => updateDraftField('customerMobile', e.target.value)}
                         placeholder="+91 98XXX XXXXX"
-                        className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                          fieldErrors.customerMobile
+                            ? 'border-red-500 ring-1 ring-red-500/30'
+                            : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                        }`}
                       />
+                      {fieldErrors.customerMobile && (
+                        <span className="text-xs font-medium text-red-600">
+                          {fieldErrors.customerMobile}
+                        </span>
+                      )}
                     </label>
                   </div>
 
                   <label className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold text-[#493323]">Email Address</span>
+                    <span className="text-xs font-semibold text-[#493323]">Email Address *</span>
                     <input
                       type="email"
+                      required
+                      data-booking-field="customerEmail"
+                      aria-invalid={Boolean(fieldErrors.customerEmail)}
                       value={bookingDraft.customerEmail}
-                      onChange={(e) =>
-                        setBookingDraft((p) => ({ ...p, customerEmail: e.target.value }))
-                      }
+                      onChange={(e) => updateDraftField('customerEmail', e.target.value)}
                       placeholder="you@example.com"
-                      className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm"
+                      className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                        fieldErrors.customerEmail
+                          ? 'border-red-500 ring-1 ring-red-500/30'
+                          : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                      }`}
                     />
+                    {fieldErrors.customerEmail && (
+                      <span className="text-xs font-medium text-red-600">
+                        {fieldErrors.customerEmail}
+                      </span>
+                    )}
                   </label>
 
                   <label className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold text-[#493323]">Special Requirements</span>
+                    <span className="text-xs font-semibold text-[#493323]">
+                      Special Requirements *
+                    </span>
                     <textarea
                       rows={3}
+                      required
+                      data-booking-field="specialRequirements"
+                      aria-invalid={Boolean(fieldErrors.specialRequirements)}
                       value={bookingDraft.specialRequirements}
-                      onChange={(e) =>
-                        setBookingDraft((p) => ({ ...p, specialRequirements: e.target.value }))
-                      }
-                      placeholder="Flight number, multiple stops, corporate billing instructions..."
-                      className="rounded-xl bg-white border border-[#C49A65]/30 px-4 py-3 text-sm resize-none"
+                      onChange={(e) => updateDraftField('specialRequirements', e.target.value)}
+                      placeholder='Flight number, multiple stops, corporate billing instructions, or "None"'
+                      className={`rounded-xl bg-white border px-4 py-3 text-sm resize-none focus:outline-none ${
+                        fieldErrors.specialRequirements
+                          ? 'border-red-500 ring-1 ring-red-500/30'
+                          : 'border-[#C49A65]/30 focus:border-[#C49A65]'
+                      }`}
                     />
+                    {fieldErrors.specialRequirements && (
+                      <span className="text-xs font-medium text-red-600">
+                        {fieldErrors.specialRequirements}
+                      </span>
+                    )}
                   </label>
                 </div>
               )}
@@ -427,42 +706,102 @@ export const BookingModal: React.FC = () => {
                     </p>
                   </div>
 
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="rounded-2xl bg-red-50 border border-red-300 px-4 py-3 text-xs sm:text-sm text-red-700 flex items-center gap-2.5"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
                   <div className="rounded-2xl bg-white border border-[#C49A65]/30 p-5 space-y-3 text-sm">
                     <div className="flex justify-between gap-4">
                       <span className="text-[#817466]">Route</span>
                       <span className="font-semibold text-right text-[#211A14]">
-                        {bookingDraft.pickupLocation || 'Not specified'} →{' '}
-                        {bookingDraft.dropLocation || 'Not specified'}
+                        {bookingDraft.pickupLocation} → {bookingDraft.dropLocation}
                       </span>
                     </div>
                     <div className="flex justify-between gap-4">
                       <span className="text-[#817466]">Schedule</span>
                       <span className="font-semibold text-[#211A14]">
-                        {bookingDraft.pickupDate || 'Flexible Date'} ·{' '}
-                        {bookingDraft.pickupTime || 'Flexible Time'}
+                        {bookingDraft.pickupDate} · {bookingDraft.pickupTime}
                       </span>
                     </div>
                     <div className="flex justify-between gap-4">
                       <span className="text-[#817466]">Journey Type</span>
-                      <span className="font-semibold text-[#211A14]">{bookingDraft.journeyType}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold text-[#211A14]">{bookingDraft.journeyType}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleStepSelect(1)}
+                          className="text-xs font-semibold text-[#C49A65] hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex justify-between gap-4">
+                    <div className="flex justify-between gap-4 pt-2 border-t border-[#C49A65]/15">
                       <span className="text-[#817466]">Preferred Vehicle</span>
-                      <span className="font-semibold text-[#211A14]">
-                        {selectedVehicle ? `${selectedVehicle.name} (${selectedVehicle.category})` : 'To Be Assigned'}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold text-right text-[#211A14]">
+                          {selectedVehicle
+                            ? `${selectedVehicle.name} (${selectedVehicle.category})`
+                            : 'Not Selected'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleStepSelect(2)}
+                          className="text-xs font-semibold text-[#C49A65] hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </div>
                     <div className="flex justify-between gap-4">
                       <span className="text-[#817466]">Duty Package</span>
-                      <span className="font-semibold text-[#211A14]">
-                        {selectedPackage ? selectedPackage.title : 'Custom Duty'}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold text-right text-[#211A14]">
+                          {selectedPackage ? selectedPackage.title : 'Not Selected'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleStepSelect(3)}
+                          className="text-xs font-semibold text-[#C49A65] hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </div>
-                    <div className="pt-3 border-t border-[#C49A65]/20 flex justify-between gap-4">
-                      <span className="text-[#817466]">Customer</span>
-                      <span className="font-semibold text-right text-[#211A14]">
-                        {bookingDraft.customerName || 'Guest'} · {bookingDraft.customerMobile || '—'}
-                      </span>
+                    <div className="pt-3 border-t border-[#C49A65]/20 space-y-2">
+                      <div className="flex justify-between gap-4">
+                        <span className="text-[#817466]">Customer</span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold text-right text-[#211A14]">
+                            {bookingDraft.customerName} · {bookingDraft.customerMobile}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleStepSelect(4)}
+                            className="text-xs font-semibold text-[#C49A65] hover:underline cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <span className="text-[#817466]">Email</span>
+                        <span className="font-semibold text-right text-[#211A14]">
+                          {bookingDraft.customerEmail}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <span className="text-[#817466]">Special Requirements</span>
+                        <span className="font-semibold text-right text-[#211A14] max-w-xs break-words">
+                          {bookingDraft.specialRequirements}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -535,12 +874,17 @@ export const BookingModal: React.FC = () => {
               <div className="px-6 py-4 bg-white/70 border-t border-[#C49A65]/20 flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() =>
-                    bookingModalStep > 1
-                      ? setBookingModalStep((s) => s - 1)
-                      : handleClose()
-                  }
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium text-[#493323] hover:bg-[#E9D3B3]/30 cursor-pointer"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setFieldErrors({});
+                    setSubmitError(null);
+                    if (bookingModalStep > 1) {
+                      setBookingModalStep((s) => s - 1);
+                    } else {
+                      handleClose();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium text-[#493323] hover:bg-[#E9D3B3]/30 disabled:opacity-50 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>{bookingModalStep > 1 ? 'Back' : 'Cancel'}</span>
@@ -549,7 +893,7 @@ export const BookingModal: React.FC = () => {
                 {bookingModalStep < 5 ? (
                   <button
                     type="button"
-                    onClick={() => setBookingModalStep((s) => s + 1)}
+                    onClick={handleContinue}
                     className="gold-glow-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] text-sm font-semibold cursor-pointer"
                   >
                     <span>Continue</span>
@@ -559,10 +903,10 @@ export const BookingModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleConfirmSubmit}
-                    disabled={!bookingDraft.customerName.trim() || !bookingDraft.customerMobile.trim()}
-                    className="gold-glow-btn inline-flex items-center gap-2 px-7 py-2.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] disabled:opacity-50 text-[#211A14] text-sm font-semibold cursor-pointer"
+                    disabled={isSubmitting}
+                    className="gold-glow-btn inline-flex items-center gap-2 px-7 py-2.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] disabled:opacity-50 disabled:cursor-not-allowed text-[#211A14] text-sm font-semibold cursor-pointer"
                   >
-                    <span>Submit Booking Enquiry</span>
+                    <span>{isSubmitting ? 'Submitting...' : 'Submit Booking Enquiry'}</span>
                     <Check className="w-4 h-4" />
                   </button>
                 )}

@@ -108,7 +108,7 @@ export const VehicleDetailsModal: React.FC = () => {
                   onClick={() => {
                     const id = selectedVehicleForDetails.id;
                     setSelectedVehicleForDetails(null);
-                    openBookingModal({ vehicleId: id }, 3);
+                    openBookingModal({ vehicleId: id }, 1);
                   }}
                   className="gold-glow-btn flex-1 py-3.5 px-6 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-sm cursor-pointer transition-colors"
                 >

@@ -125,7 +125,7 @@ export const FleetSection: React.FC = () => {
                 <div className="mt-6 flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => openBookingModal({ vehicleId: vehicle.id }, 3)}
+                    onClick={() => openBookingModal({ vehicleId: vehicle.id }, 1)}
                     className="gold-glow-btn flex-1 py-2.5 px-4 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] text-xs sm:text-sm font-semibold tracking-wide cursor-pointer transition-colors"
                   >
                     Book Now
