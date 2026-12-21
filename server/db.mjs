@@ -68,9 +68,16 @@ export function initDatabase() {
     CREATE TABLE IF NOT EXISTS admin_sessions (
       token TEXT PRIMARY KEY,
       username TEXT NOT NULL,
-      createdAt TEXT NOT NULL
+      createdAt TEXT NOT NULL,
+      expiresAt TEXT
     );
   `);
+
+  try {
+    db.exec('ALTER TABLE admin_sessions ADD COLUMN expiresAt TEXT');
+  } catch {
+    // Column already exists
+  }
 
   const vehicleCount = db.prepare('SELECT COUNT(*) AS cnt FROM vehicles').get().cnt;
   if (vehicleCount === 0) {

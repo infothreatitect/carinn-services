@@ -32,13 +32,15 @@ async function runTests() {
         body: JSON.stringify({
           pickupLocation: 'Mumbai Airport',
           dropLocation: 'BKC',
-          pickupDate: '2026-12-20',
+          pickupDate: '2026-12-28',
           pickupTime: '10:00',
           journeyType: 'Airport Transfer',
           vehicleId: 'innova-crysta',
           packageId: 'pkg-4-40',
           customerName: 'Test Guest',
           customerMobile: '9876543210',
+          customerEmail: 'test@example.com',
+          specialRequirements: 'None',
         }),
       })
     ).json();
@@ -58,11 +60,17 @@ async function runTests() {
     ).json();
     console.log('4. POST /api/contacts ->', contact.id);
 
+    const unauthBookings = await fetch('http://localhost:5055/api/bookings');
+    if (unauthBookings.status !== 401) {
+      throw new Error(`Expected 401 for unauthenticated GET /api/bookings, got ${unauthBookings.status}`);
+    }
+    console.log('4b. Unauthenticated GET /api/bookings -> 401 (Blocked)');
+
     const login = await (
       await fetch('http://localhost:5055/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD || 'carinn@2026' }),
+        body: JSON.stringify({ username: 'admin', password: process.env.ADMIN_PASSWORD || 'admin' }),
       })
     ).json();
     console.log('5. POST /api/admin/login -> token:', Boolean(login.token));

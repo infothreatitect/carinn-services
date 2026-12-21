@@ -24,9 +24,78 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'admin';
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
-app.use(cors());
-app.use(express.json());
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5000',
+  'http://127.0.0.1:5000',
+  'https://infothreatitect.github.io',
+];
+const ALLOWED_ORIGINS = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  : DEFAULT_CORS_ORIGINS;
+
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  next();
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by CORS'));
+    },
+  })
+);
+app.use(express.json({ limit: '64kb' }));
+
+function logSecurityEvent(event, details = {}) {
+  console.warn(
+    JSON.stringify({
+      type: 'SECURITY_AUDIT',
+      timestamp: new Date().toISOString(),
+      event,
+      ...details,
+    })
+  );
+}
+
+function createRateLimiter({ windowMs, max }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      logSecurityEvent('RATE_LIMIT_EXCEEDED', { ip: key, path: req.path });
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    }
+    return next();
+  };
+}
+
+const loginRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 15 });
+const publicSubmitRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
+
+function safeEqualStrings(a, b) {
+  const hashA = crypto.createHash('sha256').update(String(a)).digest();
+  const hashB = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
 
 function generateEnquiryId(prefix) {
   const now = new Date();
@@ -58,9 +127,15 @@ function requireAdmin(req, res, next) {
   if (!token) {
     return res.status(401).json({ error: 'Authentication required' });
   }
-  const session = db.prepare('SELECT token, username FROM admin_sessions WHERE token = ?').get(token);
+  const session = db
+    .prepare('SELECT token, username, expiresAt FROM admin_sessions WHERE token = ?')
+    .get(token);
   if (!session) {
     return res.status(401).json({ error: 'Invalid or expired session' });
+  }
+  if (session.expiresAt && new Date(session.expiresAt).getTime() <= Date.now()) {
+    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+    return res.status(401).json({ error: 'Session expired. Please sign in again.' });
   }
   req.admin = session;
   next();
@@ -81,18 +156,26 @@ app.get('/api/bootstrap', (_req, res) => {
 });
 
 // Admin Auth
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', loginRateLimiter, (req, res) => {
   const { username, password } = req.body || {};
-  if (username !== ADMIN_USER || password !== ADMIN_PASS) {
+  const userStr = typeof username === 'string' ? username : '';
+  const passStr = typeof password === 'string' ? password : '';
+  if (!safeEqualStrings(userStr, ADMIN_USER) || !safeEqualStrings(passStr, ADMIN_PASS)) {
+    logSecurityEvent('ADMIN_LOGIN_FAILED', { ip: req.ip, username: userStr.slice(0, 40) });
     return res.status(401).json({ error: 'Invalid credentials' });
   }
   const token = crypto.randomBytes(24).toString('hex');
-  db.prepare('INSERT INTO admin_sessions (token, username, createdAt) VALUES (?, ?, ?)').run(
+  const now = Date.now();
+  const createdAt = new Date(now).toISOString();
+  const expiresAt = new Date(now + SESSION_TTL_MS).toISOString();
+  db.prepare('INSERT INTO admin_sessions (token, username, createdAt, expiresAt) VALUES (?, ?, ?, ?)').run(
     token,
-    username,
-    new Date().toISOString()
+    userStr,
+    createdAt,
+    expiresAt
   );
-  res.json({ token, username });
+  logSecurityEvent('ADMIN_LOGIN_SUCCESS', { username: userStr });
+  res.json({ token, username: userStr });
 });
 
 app.get('/api/admin/me', requireAdmin, (req, res) => {
@@ -243,12 +326,12 @@ app.delete('/api/packages/:id', requireAdmin, (req, res) => {
 });
 
 // Booking Enquiries
-app.get('/api/bookings', (_req, res) => {
+app.get('/api/bookings', requireAdmin, (_req, res) => {
   const bookings = db.prepare('SELECT * FROM bookings ORDER BY createdAt DESC').all();
   res.json(bookings);
 });
 
-app.post('/api/bookings', async (req, res) => {
+app.post('/api/bookings', publicSubmitRateLimiter, async (req, res) => {
   const body = req.body || {};
   const pickupLocation = typeof body.pickupLocation === 'string' ? body.pickupLocation.trim() : '';
   const dropLocation = typeof body.dropLocation === 'string' ? body.dropLocation.trim() : '';
@@ -365,17 +448,30 @@ app.get('/api/contacts', requireAdmin, (_req, res) => {
   res.json(contacts);
 });
 
-app.post('/api/contacts', async (req, res) => {
-  const { name, mobile, email, message } = req.body || {};
-  if (!name || !mobile) {
-    return res.status(400).json({ error: 'Name and mobile are required' });
+app.post('/api/contacts', publicSubmitRateLimiter, async (req, res) => {
+  const body = req.body || {};
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const mobile = typeof body.mobile === 'string' ? body.mobile.trim() : '';
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+
+  if (name.length < 2) {
+    return res.status(400).json({ error: 'Valid name is required' });
   }
+  const phoneDigits = mobile.replace(/\D/g, '');
+  if (!/^[+\d\s\-()]+$/.test(mobile) || phoneDigits.length < 10 || phoneDigits.length > 15) {
+    return res.status(400).json({ error: 'Valid mobile number is required' });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email address is required' });
+  }
+
   const id = generateEnquiryId('MSG');
   const createdAt = new Date().toISOString();
   db.prepare(`
     INSERT INTO contacts (id, createdAt, name, mobile, email, message, status)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(id, createdAt, name, mobile, email || '', message || '', 'New');
+  `).run(id, createdAt, name, mobile, email, message.slice(0, 2000), 'New');
   const created = db.prepare('SELECT * FROM contacts WHERE id = ?').get(id);
   const notifications = await dispatchContactNotifications(created, getSiteSettings());
   res.status(201).json({ ...created, notifications });
@@ -406,11 +502,29 @@ app.get('/api/settings', (_req, res) => {
 });
 
 app.put('/api/settings', requireAdmin, (req, res) => {
-  const next = req.body || {};
+  const body = req.body || {};
+  const existingRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('site');
+  const existing = existingRow ? JSON.parse(existingRow.value) : {};
+  const allowedKeys = [
+    'brandName',
+    'tagline',
+    'phone',
+    'whatsappNumber',
+    'primaryEmail',
+    'secondaryEmail',
+    'coverage',
+  ];
+  const next = { ...existing };
+  for (const key of allowedKeys) {
+    if (typeof body[key] === 'string') {
+      next[key] = body[key].trim();
+    }
+  }
   db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
     'site',
     JSON.stringify(next)
   );
+  logSecurityEvent('ADMIN_SETTINGS_UPDATED', { username: req.admin.username });
   res.json(next);
 });
 
