@@ -1093,7 +1093,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           />
           <textarea
             rows={3}
-            placeholder="Special Requirements"
+            placeholder="Special Requirements (Optional)"
             value={bookingDraft.specialRequirements}
             onChange={(e) =>
               setBookingDraft((p) => ({ ...p, specialRequirements: e.target.value }))
