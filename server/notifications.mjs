@@ -130,14 +130,22 @@ export function buildContactMailtoUrl(contact, settings) {
   return `mailto:${primary}?cc=${encodeURIComponent(secondary)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-async function sendSmtpEmail({ to, cc, subject, text, html }) {
+async function sendSmtpEmail({ to, cc, replyTo, subject, text, html }) {
   const transporter = getTransporter();
   if (!transporter) {
     return { sent: false, status: 'NOT_CONFIGURED', reason: 'SMTP credentials not configured' };
   }
   try {
     const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-    await transporter.sendMail({ from, to, cc, subject, text, html });
+    await transporter.sendMail({
+      from,
+      to,
+      cc,
+      ...(replyTo ? { replyTo } : {}),
+      subject,
+      text,
+      html,
+    });
     return { sent: true, status: 'SENT' };
   } catch (err) {
     return {
@@ -453,22 +461,64 @@ export async function dispatchContactNotifications(contact, settings) {
   const whatsappRecipient =
     process.env.WHATSAPP_RECIPIENT_NUMBER || settings?.whatsappNumber || '919323811331';
 
-  const subject = `New Contact Enquiry ${contact.id} — ${contact.name}`;
+  const toEmail = process.env.CONTACT_TO_EMAIL || 'd3007671@gmail.com';
+  const ccList = [
+    settings?.primaryEmail || 'carinnservices@gmail.com',
+    settings?.secondaryEmail || 'jmpsvoice@gmail.com',
+  ].filter((addr, idx, arr) => addr && addr !== toEmail && arr.indexOf(addr) === idx);
+  const replyTo = contact.email?.trim() || undefined;
+  const submittedAt = new Date(contact.createdAt || Date.now()).toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Kolkata',
+  });
+
+  const subject = `CARINN SERVICES — New Contact Enquiry ${contact.id}`;
   const text = [
-    `CARINN SERVICES — Contact Enquiry (${contact.id})`,
-    `Name: ${contact.name}`,
-    `Mobile: ${contact.mobile}`,
-    `Email: ${contact.email || 'N/A'}`,
-    `Message: ${contact.message || 'N/A'}`,
+    `CARINN SERVICES — NEW CONTACT ENQUIRY`,
+    `Reference ID: ${contact.id}`,
+    `Submitted At: ${submittedAt} (${contact.createdAt})`,
+    `Full Name: ${contact.name}`,
+    `Mobile Number: ${contact.mobile}`,
+    `Email Address: ${contact.email || 'Not provided'}`,
+    `Message / Requirement: ${contact.message || 'None provided'}`,
   ].join('\n');
 
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;background:#FAF6F0;padding:24px;color:#211A14;">
+      <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #C49A65;border-radius:16px;overflow:hidden;">
+        <div style="background:#211A14;padding:20px 24px;border-bottom:2px solid #C49A65;">
+          <div style="font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#C49A65;font-weight:700;">CARINN SERVICES · CARE FOR EVERY RIDE</div>
+          <h2 style="margin:6px 0 0;color:#FAF6F0;font-size:20px;">New Contact Enquiry</h2>
+        </div>
+        <div style="padding:24px;font-size:14px;line-height:1.6;">
+          <p style="margin:0 0 16px;color:#493323;font-weight:700;">Reference ID: ${escapeHtml(contact.id)}</p>
+          <table style="width:100%;border-collapse:collapse;">
+            <tr><td style="padding:6px 0;color:#817466;width:38%;">Customer Full Name</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(contact.name)}</td></tr>
+            <tr><td style="padding:6px 0;color:#817466;">Mobile Number</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(contact.mobile)}</td></tr>
+            <tr><td style="padding:6px 0;color:#817466;">Email Address</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(contact.email || 'Not provided')}</td></tr>
+            <tr><td style="padding:6px 0;color:#817466;">Submitted At</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(submittedAt)}</td></tr>
+            <tr><td style="padding:6px 0;color:#817466;vertical-align:top;">Message / Requirement</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(contact.message || 'None provided')}</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
   const [emailResult, whatsappApiResult] = await Promise.all([
-    sendSmtpEmail({
-      to: settings?.primaryEmail || 'carinnservices@gmail.com',
-      cc: settings?.secondaryEmail || 'jmpsvoice@gmail.com',
-      subject,
-      text,
-      html: `<p><strong>CARINN SERVICES — Contact Enquiry (${escapeHtml(contact.id)})</strong></p><p>Name: ${escapeHtml(contact.name)}<br/>Mobile: ${escapeHtml(contact.mobile)}<br/>Email: ${escapeHtml(contact.email || 'N/A')}</p><p>Message: ${escapeHtml(contact.message || 'N/A')}</p>`,
+    deliverWithOutbox({
+      bookingId: contact.id,
+      channel: 'contact_email',
+      recipient: `${toEmail} (CC: ${ccList.join(', ')})`,
+      sendFn: () =>
+        sendSmtpEmail({
+          to: toEmail,
+          cc: ccList,
+          replyTo,
+          subject,
+          text,
+          html,
+        }),
     }),
     sendWhatsAppCloudAlert(text, whatsappRecipient),
   ]);

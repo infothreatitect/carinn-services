@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { isValidEmail, isValidPhone } from '../utils/bookingValidation';
 
 export const ContactSection: React.FC = () => {
   const { settings, submitContactEnquiry } = useApp();
@@ -11,33 +12,55 @@ export const ContactSection: React.FC = () => {
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedEnquiry, setSubmittedEnquiry] = useState<{
     id: string;
-    whatsappUrl: string;
-    mailtoUrl: string;
   } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !mobile.trim()) return;
-    const record = await submitContactEnquiry({ name, mobile, email, message });
-    setSubmittedEnquiry({
-      id: record.id,
-      whatsappUrl:
-        record.notifications?.whatsappUrl ||
-        `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(
-          `Hello CARINN SERVICES,\nEnquiry ID: ${record.id}\nName: ${name}\nMobile: ${mobile}\nMessage: ${message}`
-        )}`,
-      mailtoUrl:
-        record.notifications?.mailtoUrl ||
-        `mailto:${settings.primaryEmail}?cc=${encodeURIComponent(settings.secondaryEmail)}&subject=${encodeURIComponent(
-          `CARINN Contact Enquiry ${record.id} - ${name}`
-        )}&body=${encodeURIComponent(`Name: ${name}\nMobile: ${mobile}\nEmail: ${email}\nMessage: ${message}`)}`,
-    });
-    setName('');
-    setMobile('');
-    setEmail('');
-    setMessage('');
+    if (isSubmitting) return;
+    setFormError('');
+
+    const cleanName = name.trim();
+    const cleanMobile = mobile.trim();
+    const cleanEmail = email.trim();
+    const cleanMessage = message.trim();
+
+    if (cleanName.length < 2) {
+      setFormError('Please enter your full name.');
+      return;
+    }
+    if (!isValidPhone(cleanMobile)) {
+      setFormError('Please enter a valid 10 to 15 digit mobile number.');
+      return;
+    }
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const record = await submitContactEnquiry({
+        name: cleanName,
+        mobile: cleanMobile,
+        email: cleanEmail,
+        message: cleanMessage,
+      });
+      setSubmittedEnquiry({ id: record.id });
+      setName('');
+      setMobile('');
+      setEmail('');
+      setMessage('');
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Unable to submit enquiry. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const whatsappUrl = `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(
@@ -148,29 +171,16 @@ export const ContactSection: React.FC = () => {
                     Enquiry Received
                   </h3>
                   <p className="mt-2 text-sm text-[#817466]">
-                    Reference ID: <span className="font-semibold text-[#211A14]">{submittedEnquiry.id}</span>. Our team will reach out shortly.
+                    Thank you for contacting CARINN SERVICES. Our team will reach out shortly.
                   </p>
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                    <a
-                      href={submittedEnquiry.whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#211A14] text-[#FAF6F0] text-xs font-semibold"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 text-[#C49A65]" />
-                      <span>Send via WhatsApp</span>
-                    </a>
-                    <a
-                      href={submittedEnquiry.mailtoUrl}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C49A65] text-[#211A14] text-xs font-semibold"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      <span>Send via Email</span>
-                    </a>
+                  <p className="mt-1.5 text-xs text-[#817466]">
+                    Reference ID: <span className="font-semibold text-[#211A14]">{submittedEnquiry.id}</span>
+                  </p>
+                  <div className="mt-6 flex items-center justify-center">
                     <button
                       type="button"
                       onClick={() => setSubmittedEnquiry(null)}
-                      className="px-5 py-2.5 rounded-full border border-[#C49A65]/40 text-[#211A14] text-xs font-semibold cursor-pointer"
+                      className="px-6 py-2.5 rounded-full border border-[#C49A65]/40 text-[#211A14] hover:bg-[#C49A65]/15 text-xs font-semibold cursor-pointer transition-colors"
                     >
                       Send Another
                     </button>
@@ -181,6 +191,14 @@ export const ContactSection: React.FC = () => {
                   <h3 className="font-display font-bold text-xl text-[#211A14] mb-2">
                     Send an Enquiry
                   </h3>
+                  {formError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-red-50 border border-red-300 px-3.5 py-2.5 text-xs text-red-700 font-medium"
+                    >
+                      {formError}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Full Name *</span>
@@ -230,10 +248,11 @@ export const ContactSection: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="gold-glow-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-sm cursor-pointer transition-colors"
+                    disabled={isSubmitting}
+                    className="gold-glow-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] disabled:opacity-50 text-[#211A14] font-semibold text-sm cursor-pointer transition-colors"
                   >
                     <Send className="w-4 h-4" />
-                    <span>Submit Enquiry</span>
+                    <span>{isSubmitting ? 'Submitting...' : 'Submit Enquiry'}</span>
                   </button>
                 </form>
               )}
