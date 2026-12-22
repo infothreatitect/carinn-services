@@ -17,6 +17,10 @@ function getSiteSettings() {
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ENV_PATH = path.resolve(__dirname, '../.env');
+if (fs.existsSync(ENV_PATH) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(ENV_PATH);
+}
 const DIST_DIR = path.resolve(__dirname, '../dist');
 
 initDatabase();
