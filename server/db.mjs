@@ -71,6 +71,37 @@ export function initDatabase() {
       createdAt TEXT NOT NULL,
       expiresAt TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS notification_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bookingId TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      recipient TEXT NOT NULL,
+      status TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      lastError TEXT,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL,
+      UNIQUE(bookingId, channel)
+    );
+
+    CREATE TABLE IF NOT EXISTS booking_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bookingId TEXT NOT NULL,
+      adminUsername TEXT NOT NULL,
+      editedAt TEXT NOT NULL,
+      changedFields TEXT NOT NULL,
+      previousValues TEXT NOT NULL,
+      updatedValues TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      rateKey TEXT PRIMARY KEY,
+      count INTEGER NOT NULL DEFAULT 0,
+      windowStart INTEGER NOT NULL,
+      windowExpiry INTEGER NOT NULL,
+      updatedAt TEXT NOT NULL
+    );
   `);
 
   try {

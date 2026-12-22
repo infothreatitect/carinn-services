@@ -43,6 +43,7 @@ interface AppContextValue {
     payload: Omit<ContactEnquiry, 'id' | 'createdAt' | 'status'>
   ) => Promise<ContactEnquiry>;
   updateBookingStatus: (id: string, status: EnquiryStatus) => Promise<void>;
+  updateBooking: (id: string, draft: BookingDraft) => Promise<BookingEnquiry>;
   updateContactStatus: (id: string, status: EnquiryStatus) => Promise<void>;
   addVehicle: (vehicle: Omit<Vehicle, 'id'>) => Promise<void>;
   updateVehicle: (vehicle: Vehicle) => Promise<void>;
@@ -386,6 +387,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const updateBooking = async (id: string, draft: BookingDraft): Promise<BookingEnquiry> => {
+    const cleanDraft = sanitizeBookingDraft(draft);
+    const check = validateAllBookingSteps(cleanDraft, vehicles, packages, { allowPastDate: true });
+    if (!check.valid) {
+      const firstErr = Object.values(check.errors)[0] || 'Please check the booking fields.';
+      throw new Error(firstErr);
+    }
+
+    if (apiConnected) {
+      const updated = await api.updateBooking(id, cleanDraft);
+      setBookingEnquiries((prev) => prev.map((item) => (item.id === id ? updated : item)));
+      return updated;
+    }
+
+    const vehicle = vehicles.find((v) => v.id === cleanDraft.vehicleId);
+    const pkg = packages.find((p) => p.id === cleanDraft.packageId);
+    let updatedRecord: BookingEnquiry | null = null;
+    setBookingEnquiries((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        updatedRecord = {
+          ...item,
+          pickupLocation: cleanDraft.pickupLocation,
+          dropLocation: cleanDraft.dropLocation,
+          pickupDate: cleanDraft.pickupDate,
+          pickupTime: cleanDraft.pickupTime,
+          journeyType: cleanDraft.journeyType,
+          vehicleId: cleanDraft.vehicleId,
+          vehicleName: vehicle?.name || item.vehicleName,
+          packageId: cleanDraft.packageId,
+          packageTitle: pkg?.title || item.packageTitle,
+          customerName: cleanDraft.customerName,
+          customerMobile: cleanDraft.customerMobile,
+          customerEmail: cleanDraft.customerEmail,
+          specialRequirements: cleanDraft.specialRequirements,
+        };
+        return updatedRecord;
+      })
+    );
+    if (!updatedRecord) {
+      throw new Error('Booking not found');
+    }
+    return updatedRecord;
+  };
+
   const updateContactStatus = async (id: string, status: EnquiryStatus) => {
     if (apiConnected) {
       const updated = await api.updateContactStatus(id, status);
@@ -469,6 +515,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         submitBookingEnquiry,
         submitContactEnquiry,
         updateBookingStatus,
+        updateBooking,
         updateContactStatus,
         addVehicle,
         updateVehicle,

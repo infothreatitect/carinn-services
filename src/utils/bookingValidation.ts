@@ -66,7 +66,8 @@ export function validateBookingStep(
   step: number,
   draft: BookingDraft,
   activeVehicles: Vehicle[],
-  activePackages: DutyPackage[]
+  activePackages: DutyPackage[],
+  options?: { allowPastDate?: boolean }
 ): BookingFieldErrors {
   const errors: BookingFieldErrors = {};
 
@@ -87,7 +88,7 @@ export function validateBookingStep(
       errors.pickupDate = 'Pickup date is required.';
     } else if (!isValidIsoDate(draft.pickupDate.trim())) {
       errors.pickupDate = 'Enter a valid pickup date.';
-    } else if (draft.pickupDate.trim() < getTodayLocalIsoDate()) {
+    } else if (!options?.allowPastDate && draft.pickupDate.trim() < getTodayLocalIsoDate()) {
       errors.pickupDate = 'Pickup date cannot be in the past.';
     }
 
@@ -128,11 +129,6 @@ export function validateBookingStep(
     } else if (!isValidEmail(draft.customerEmail)) {
       errors.customerEmail = 'Enter a valid email address (e.g. name@example.com).';
     }
-
-    if (!draft.specialRequirements.trim()) {
-      errors.specialRequirements =
-        'Special requirements are required (enter "None" if no special instructions).';
-    }
   }
 
   return errors;
@@ -141,13 +137,14 @@ export function validateBookingStep(
 export function validateAllBookingSteps(
   draft: BookingDraft,
   activeVehicles: Vehicle[],
-  activePackages: DutyPackage[]
+  activePackages: DutyPackage[],
+  options?: { allowPastDate?: boolean }
 ): { valid: boolean; firstInvalidStep: number | null; errors: BookingFieldErrors } {
   const allErrors: BookingFieldErrors = {};
   let firstInvalidStep: number | null = null;
 
   for (const step of [1, 2, 3, 4]) {
-    const stepErrors = validateBookingStep(step, draft, activeVehicles, activePackages);
+    const stepErrors = validateBookingStep(step, draft, activeVehicles, activePackages, options);
     if (Object.keys(stepErrors).length > 0) {
       if (firstInvalidStep === null) firstInvalidStep = step;
       Object.assign(allErrors, stepErrors);

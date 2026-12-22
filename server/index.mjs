@@ -8,6 +8,7 @@ import { db, initDatabase } from './db.mjs';
 import {
   dispatchBookingNotifications,
   dispatchContactNotifications,
+  getBookingNotificationStatuses,
 } from './notifications.mjs';
 
 function getSiteSettings() {
@@ -25,6 +26,15 @@ const PORT = process.env.PORT || 5000;
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'admin';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+
+// Only trust proxy headers when explicitly configured for the hosting environment
+const trustProxyEnv = process.env.TRUST_PROXY?.trim();
+if (trustProxyEnv) {
+  app.set('trust proxy', /^\d+$/.test(trustProxyEnv) ? Number(trustProxyEnv) : trustProxyEnv);
+} else {
+  app.set('trust proxy', false);
+}
 
 const DEFAULT_CORS_ORIGINS = [
   'http://localhost:5173',
@@ -69,27 +79,104 @@ function logSecurityEvent(event, details = {}) {
   );
 }
 
-function createRateLimiter({ windowMs, max }) {
-  const hits = new Map();
-  return (req, res, next) => {
-    const key = req.ip || req.socket?.remoteAddress || 'unknown';
-    const now = Date.now();
-    const entry = hits.get(key);
-    if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      return next();
+function hashRateLimitKey(rawKey) {
+  return crypto.createHash('sha256').update(rawKey).digest('hex');
+}
+
+function getClientIp(req) {
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function cleanupExpiredRateLimits(now = Date.now()) {
+  db.prepare('DELETE FROM rate_limits WHERE windowExpiry <= ?').run(now);
+}
+
+function checkRateLimitStatus(rawKey) {
+  const now = Date.now();
+  cleanupExpiredRateLimits(now);
+  const key = hashRateLimitKey(rawKey);
+  const row = db
+    .prepare('SELECT count, windowStart, windowExpiry FROM rate_limits WHERE rateKey = ?')
+    .get(key);
+  if (!row || row.windowExpiry <= now) {
+    return { count: 0, retryAfter: 0 };
+  }
+  return {
+    count: row.count,
+    retryAfter: Math.max(1, Math.ceil((row.windowExpiry - now) / 1000)),
+  };
+}
+
+function incrementRateLimit(rawKey, windowMs = RATE_LIMIT_WINDOW_MS) {
+  const now = Date.now();
+  const key = hashRateLimitKey(rawKey);
+  const nowIso = new Date(now).toISOString();
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('DELETE FROM rate_limits WHERE windowExpiry <= ?').run(now);
+    const row = db
+      .prepare('SELECT count, windowStart, windowExpiry FROM rate_limits WHERE rateKey = ?')
+      .get(key);
+    let nextCount = 1;
+    let windowStart = now;
+    let windowExpiry = now + windowMs;
+    if (row && row.windowExpiry > now) {
+      nextCount = row.count + 1;
+      windowStart = row.windowStart;
+      windowExpiry = row.windowExpiry;
     }
-    entry.count += 1;
-    if (entry.count > max) {
-      logSecurityEvent('RATE_LIMIT_EXCEEDED', { ip: key, path: req.path });
-      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    db.prepare(`
+      INSERT INTO rate_limits (rateKey, count, windowStart, windowExpiry, updatedAt)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(rateKey) DO UPDATE SET
+        count = excluded.count,
+        windowStart = excluded.windowStart,
+        windowExpiry = excluded.windowExpiry,
+        updatedAt = excluded.updatedAt
+    `).run(key, nextCount, windowStart, windowExpiry, nowIso);
+    db.exec('COMMIT');
+    return {
+      count: nextCount,
+      retryAfter: Math.max(1, Math.ceil((windowExpiry - now) / 1000)),
+    };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+function resetRateLimit(rawKey) {
+  db.prepare('DELETE FROM rate_limits WHERE rateKey = ?').run(hashRateLimitKey(rawKey));
+}
+
+function createPersistentRateLimiter({ scope, max, windowMs = RATE_LIMIT_WINDOW_MS, message }) {
+  return (req, res, next) => {
+    const ip = getClientIp(req);
+    const status = incrementRateLimit(`${scope}:${ip}`, windowMs);
+    if (status.count > max) {
+      logSecurityEvent('RATE_LIMIT_EXCEEDED', { ip, scope, path: req.path, count: status.count });
+      res.setHeader('Retry-After', String(status.retryAfter));
+      return res.status(429).json({
+        error: message || 'Too many requests. Please try again later.',
+        retryAfter: status.retryAfter,
+      });
     }
     return next();
   };
 }
 
-const loginRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 15 });
-const publicSubmitRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
+const bookingRateLimiter = createPersistentRateLimiter({
+  scope: 'booking_submit',
+  max: 10,
+  message: 'Too many booking requests. Please try again later.',
+});
+
+const contactRateLimiter = createPersistentRateLimiter({
+  scope: 'contact_submit',
+  max: 10,
+  message: 'Too many contact requests. Please try again later.',
+});
 
 function safeEqualStrings(a, b) {
   const hashA = crypto.createHash('sha256').update(String(a)).digest();
@@ -156,14 +243,39 @@ app.get('/api/bootstrap', (_req, res) => {
 });
 
 // Admin Auth
-app.post('/api/admin/login', loginRateLimiter, (req, res) => {
+app.post('/api/admin/login', (req, res) => {
   const { username, password } = req.body || {};
-  const userStr = typeof username === 'string' ? username : '';
+  const userStr = typeof username === 'string' ? username.trim() : '';
   const passStr = typeof password === 'string' ? password : '';
+  const ip = getClientIp(req);
+  const normalizedUser = userStr.toLowerCase();
+  const userKey = `login_fail:user:${ip}:${normalizedUser}`;
+  const ipKey = `login_fail:ip:${ip}`;
+
+  const userStatus = checkRateLimitStatus(userKey);
+  const ipStatus = checkRateLimitStatus(ipKey);
+  if (userStatus.count >= 5 || ipStatus.count >= 20) {
+    const retryAfter = Math.max(userStatus.retryAfter, ipStatus.retryAfter, 1);
+    logSecurityEvent('ADMIN_LOGIN_RATE_LIMITED', { ip, username: normalizedUser.slice(0, 40) });
+    res.setHeader('Retry-After', String(retryAfter));
+    return res.status(429).json({
+      error: 'Too many failed login attempts. Please try again later.',
+      retryAfter,
+    });
+  }
+
   if (!safeEqualStrings(userStr, ADMIN_USER) || !safeEqualStrings(passStr, ADMIN_PASS)) {
-    logSecurityEvent('ADMIN_LOGIN_FAILED', { ip: req.ip, username: userStr.slice(0, 40) });
+    const nextUser = incrementRateLimit(userKey, RATE_LIMIT_WINDOW_MS);
+    incrementRateLimit(ipKey, RATE_LIMIT_WINDOW_MS);
+    logSecurityEvent('ADMIN_LOGIN_FAILED', {
+      ip,
+      username: normalizedUser.slice(0, 40),
+      attempts: nextUser.count,
+    });
     return res.status(401).json({ error: 'Invalid credentials' });
   }
+
+  resetRateLimit(userKey);
   const token = crypto.randomBytes(24).toString('hex');
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
@@ -328,10 +440,14 @@ app.delete('/api/packages/:id', requireAdmin, (req, res) => {
 // Booking Enquiries
 app.get('/api/bookings', requireAdmin, (_req, res) => {
   const bookings = db.prepare('SELECT * FROM bookings ORDER BY createdAt DESC').all();
-  res.json(bookings);
+  const enriched = bookings.map((b) => ({
+    ...b,
+    outbox: getBookingNotificationStatuses(b.id),
+  }));
+  res.json(enriched);
 });
 
-app.post('/api/bookings', publicSubmitRateLimiter, async (req, res) => {
+app.post('/api/bookings', bookingRateLimiter, async (req, res) => {
   const body = req.body || {};
   const pickupLocation = typeof body.pickupLocation === 'string' ? body.pickupLocation.trim() : '';
   const dropLocation = typeof body.dropLocation === 'string' ? body.dropLocation.trim() : '';
@@ -382,9 +498,6 @@ app.post('/api/bookings', publicSubmitRateLimiter, async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customerEmail)) {
     fieldErrors.customerEmail = 'Valid email address is required.';
   }
-  if (!specialRequirements) {
-    fieldErrors.specialRequirements = 'Special requirements are required.';
-  }
 
   if (Object.keys(fieldErrors).length > 0) {
     return res.status(400).json({
@@ -424,6 +537,166 @@ app.post('/api/bookings', publicSubmitRateLimiter, async (req, res) => {
   res.status(201).json({ ...created, notifications });
 });
 
+app.put('/api/bookings/:id', requireAdmin, (req, res) => {
+  const existing = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Booking not found' });
+  }
+
+  const body = req.body || {};
+  const pickupLocation = typeof body.pickupLocation === 'string' ? body.pickupLocation.trim() : '';
+  const dropLocation = typeof body.dropLocation === 'string' ? body.dropLocation.trim() : '';
+  const pickupDate = typeof body.pickupDate === 'string' ? body.pickupDate.trim() : '';
+  const pickupTime = typeof body.pickupTime === 'string' ? body.pickupTime.trim() : '';
+  const journeyType = typeof body.journeyType === 'string' ? body.journeyType.trim() : '';
+  const vehicleId = typeof body.vehicleId === 'string' ? body.vehicleId.trim() : '';
+  const packageId = typeof body.packageId === 'string' ? body.packageId.trim() : '';
+  const customerName = typeof body.customerName === 'string' ? body.customerName.trim() : '';
+  const customerMobile = typeof body.customerMobile === 'string' ? body.customerMobile.trim() : '';
+  const customerEmail = typeof body.customerEmail === 'string' ? body.customerEmail.trim() : '';
+  const specialRequirements =
+    typeof body.specialRequirements === 'string' ? body.specialRequirements.trim() : '';
+
+  const validJourneyTypes = ['City Travel', 'Corporate / Business', 'Airport Transfer', 'Outstation'];
+  const fieldErrors = {};
+  if (pickupLocation.length < 2) fieldErrors.pickupLocation = 'Pickup location is required.';
+  if (dropLocation.length < 2) fieldErrors.dropLocation = 'Drop location is required.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(pickupDate)) {
+    fieldErrors.pickupDate = 'Valid pickup date is required.';
+  }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(pickupTime)) {
+    fieldErrors.pickupTime = 'Valid pickup time is required.';
+  }
+  if (!validJourneyTypes.includes(journeyType)) {
+    fieldErrors.journeyType = 'Valid journey type is required.';
+  }
+
+  const vehicle = vehicleId
+    ? db.prepare('SELECT id, name FROM vehicles WHERE id = ?').get(vehicleId)
+    : null;
+  if (!vehicle) fieldErrors.vehicleId = 'Valid vehicle is required.';
+
+  const pkg = packageId
+    ? db.prepare('SELECT id, title FROM packages WHERE id = ?').get(packageId)
+    : null;
+  if (!pkg) fieldErrors.packageId = 'Valid duty package is required.';
+
+  if (customerName.length < 2) fieldErrors.customerName = 'Customer full name is required.';
+  const phoneDigits = customerMobile.replace(/\D/g, '');
+  if (!/^[+\d\s\-()]+$/.test(customerMobile) || phoneDigits.length < 10 || phoneDigits.length > 15) {
+    fieldErrors.customerMobile = 'Valid mobile number is required.';
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customerEmail)) {
+    fieldErrors.customerEmail = 'Valid email address is required.';
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return res.status(400).json({
+      error: Object.values(fieldErrors)[0],
+      fieldErrors,
+    });
+  }
+
+  const nextValues = {
+    pickupLocation,
+    dropLocation,
+    pickupDate,
+    pickupTime,
+    journeyType,
+    vehicleId: vehicle.id,
+    vehicleName: vehicle.name,
+    packageId: pkg.id,
+    packageTitle: pkg.title,
+    customerName,
+    customerMobile,
+    customerEmail,
+    specialRequirements,
+  };
+
+  const trackedFields = Object.keys(nextValues);
+  const changedFields = [];
+  const previousValues = {};
+  const updatedValues = {};
+  for (const field of trackedFields) {
+    const prevVal = existing[field] ?? '';
+    const nextVal = nextValues[field] ?? '';
+    if (prevVal !== nextVal) {
+      changedFields.push(field);
+      previousValues[field] = prevVal;
+      updatedValues[field] = nextVal;
+    }
+  }
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`
+      UPDATE bookings
+      SET pickupLocation = ?, dropLocation = ?, pickupDate = ?, pickupTime = ?,
+          journeyType = ?, vehicleId = ?, vehicleName = ?, packageId = ?, packageTitle = ?,
+          customerName = ?, customerMobile = ?, customerEmail = ?, specialRequirements = ?
+      WHERE id = ?
+    `).run(
+      nextValues.pickupLocation,
+      nextValues.dropLocation,
+      nextValues.pickupDate,
+      nextValues.pickupTime,
+      nextValues.journeyType,
+      nextValues.vehicleId,
+      nextValues.vehicleName,
+      nextValues.packageId,
+      nextValues.packageTitle,
+      nextValues.customerName,
+      nextValues.customerMobile,
+      nextValues.customerEmail,
+      nextValues.specialRequirements,
+      existing.id
+    );
+
+    if (changedFields.length > 0) {
+      db.prepare(`
+        INSERT INTO booking_audit_logs (bookingId, adminUsername, editedAt, changedFields, previousValues, updatedValues)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(
+        existing.id,
+        req.admin.username,
+        new Date().toISOString(),
+        JSON.stringify(changedFields),
+        JSON.stringify(previousValues),
+        JSON.stringify(updatedValues)
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  if (changedFields.length > 0) {
+    logSecurityEvent('ADMIN_BOOKING_EDITED', {
+      bookingId: existing.id,
+      username: req.admin.username,
+      changedFields,
+    });
+  }
+
+  const updated = db.prepare('SELECT * FROM bookings WHERE id = ?').get(existing.id);
+  res.json({ ...updated, outbox: getBookingNotificationStatuses(existing.id) });
+});
+
+app.get('/api/bookings/:id/audit', requireAdmin, (req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM booking_audit_logs WHERE bookingId = ? ORDER BY editedAt DESC')
+    .all(req.params.id);
+  res.json(
+    rows.map((r) => ({
+      ...r,
+      changedFields: JSON.parse(r.changedFields || '[]'),
+      previousValues: JSON.parse(r.previousValues || '{}'),
+      updatedValues: JSON.parse(r.updatedValues || '{}'),
+    }))
+  );
+});
+
 app.patch('/api/bookings/:id/status', requireAdmin, (req, res) => {
   const { status } = req.body || {};
   const valid = ['New', 'Contacted', 'Pending', 'Confirmed', 'Cancelled'];
@@ -448,7 +721,7 @@ app.get('/api/contacts', requireAdmin, (_req, res) => {
   res.json(contacts);
 });
 
-app.post('/api/contacts', publicSubmitRateLimiter, async (req, res) => {
+app.post('/api/contacts', contactRateLimiter, async (req, res) => {
   const body = req.body || {};
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const mobile = typeof body.mobile === 'string' ? body.mobile.trim() : '';

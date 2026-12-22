@@ -9,14 +9,28 @@ import {
   LogOut,
   Mail,
   Package,
+  Pencil,
   Plus,
   Settings,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo';
 import { useApp } from '../../context/AppContext';
-import { EnquiryStatus, Vehicle, VehicleCategory } from '../../types';
+import {
+  BookingDraft,
+  BookingEnquiry,
+  EnquiryStatus,
+  JourneyType,
+  Vehicle,
+  VehicleCategory,
+} from '../../types';
+import {
+  BookingFieldErrors,
+  VALID_JOURNEY_TYPES,
+  validateAllBookingSteps,
+} from '../../utils/bookingValidation';
 
 type AdminSection =
   | 'dashboard'
@@ -51,6 +65,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     loginAdmin,
     logoutAdmin,
     updateBookingStatus,
+    updateBooking,
     updateContactStatus,
     addVehicle,
     updateVehicle,
@@ -66,6 +81,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
 
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [editingBooking, setEditingBooking] = useState<BookingEnquiry | null>(null);
+  const [editBookingDraft, setEditBookingDraft] = useState<BookingDraft | null>(null);
+  const [editBookingErrors, setEditBookingErrors] = useState<BookingFieldErrors>({});
+  const [editBookingSaving, setEditBookingSaving] = useState(false);
+  const [editBookingError, setEditBookingError] = useState('');
+  const [bookingBanner, setBookingBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [newVehicleForm, setNewVehicleForm] = useState({
     name: '',
     category: 'Sedan' as VehicleCategory,
@@ -337,6 +358,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         {section === 'bookings' && (
           <div className="space-y-6">
             <h1 className="font-display font-bold text-2xl sm:text-3xl">Booking Enquiries</h1>
+            {bookingBanner && (
+              <div
+                role="status"
+                className={`rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium border ${
+                  bookingBanner.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : 'bg-red-50 border-red-300 text-red-700'
+                }`}
+              >
+                {bookingBanner.text}
+              </div>
+            )}
             {bookingEnquiries.length === 0 ? (
               <div className="glass-card-light rounded-3xl p-8 text-center text-sm text-[#817466]">
                 No booking enquiries yet.
@@ -364,9 +397,40 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                       <p className="text-xs text-[#211A14]">
                         Vehicle: <strong>{b.vehicleName}</strong> · Package: <strong>{b.packageTitle}</strong>
                       </p>
+                      {b.specialRequirements && (
+                        <p className="text-xs text-[#817466]">
+                          Notes: <span className="text-[#493323]">{b.specialRequirements}</span>
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBookingBanner(null);
+                          setEditBookingError('');
+                          setEditBookingErrors({});
+                          setEditingBooking(b);
+                          setEditBookingDraft({
+                            pickupLocation: b.pickupLocation || '',
+                            dropLocation: b.dropLocation || '',
+                            pickupDate: b.pickupDate || '',
+                            pickupTime: b.pickupTime || '',
+                            journeyType: b.journeyType || 'City Travel',
+                            vehicleId: b.vehicleId || vehicles[0]?.id || '',
+                            packageId: b.packageId || packages[0]?.id || '',
+                            customerName: b.customerName || '',
+                            customerMobile: b.customerMobile || '',
+                            customerEmail: b.customerEmail || '',
+                            specialRequirements: b.specialRequirements || '',
+                          });
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#C49A65]/45 bg-white hover:bg-[#FAF6F0] px-3 py-2 text-xs font-semibold text-[#211A14] cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[#C49A65]" />
+                        <span>Edit</span>
+                      </button>
                       <label className="text-xs text-[#817466]">Status:</label>
                       <select
                         value={b.status}
@@ -380,6 +444,276 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {editingBooking && editBookingDraft && (
+              <div
+                className="fixed inset-0 z-50 bg-[#211A14]/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+                onClick={() => !editBookingSaving && setEditingBooking(null)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Edit Booking Enquiry"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-2xl rounded-3xl bg-[#FAF6F0] border border-[#C49A65]/40 shadow-2xl overflow-hidden my-auto"
+                >
+                  <div className="bg-[#211A14] text-[#FAF6F0] px-6 py-4 flex items-center justify-between border-b border-[#C49A65]/25">
+                    <div>
+                      <h2 className="font-display font-bold text-lg">Edit Booking Enquiry</h2>
+                      <p className="text-xs text-[#E9D3B3]">
+                        ID: {editingBooking.id} · Created: {new Date(editingBooking.createdAt).toLocaleString()} · Status: {editingBooking.status}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={editBookingSaving}
+                      onClick={() => setEditingBooking(null)}
+                      aria-label="Close edit booking modal"
+                      className="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setEditBookingError('');
+                      const check = validateAllBookingSteps(editBookingDraft, vehicles, packages, {
+                        allowPastDate: true,
+                      });
+                      if (!check.valid) {
+                        setEditBookingErrors(check.errors);
+                        setEditBookingError(
+                          Object.values(check.errors)[0] || 'Please correct the highlighted fields.'
+                        );
+                        return;
+                      }
+                      setEditBookingErrors({});
+                      setEditBookingSaving(true);
+                      try {
+                        await updateBooking(editingBooking.id, editBookingDraft);
+                        setBookingBanner({
+                          type: 'success',
+                          text: `Booking ${editingBooking.id} updated successfully.`,
+                        });
+                        setEditingBooking(null);
+                        setEditBookingDraft(null);
+                      } catch (err) {
+                        setEditBookingError(
+                          err instanceof Error ? err.message : 'Failed to update booking enquiry.'
+                        );
+                      } finally {
+                        setEditBookingSaving(false);
+                      }
+                    }}
+                    className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-sm"
+                  >
+                    {editBookingError && (
+                      <div className="rounded-xl bg-red-50 border border-red-300 px-3.5 py-2.5 text-xs text-red-700 font-medium">
+                        {editBookingError}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Customer Name *</span>
+                        <input
+                          type="text"
+                          value={editBookingDraft.customerName}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, customerName: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.customerName ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.customerName && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.customerName}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Mobile Number *</span>
+                        <input
+                          type="tel"
+                          value={editBookingDraft.customerMobile}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, customerMobile: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.customerMobile ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.customerMobile && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.customerMobile}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1 sm:col-span-2">
+                        <span className="text-xs font-semibold text-[#493323]">Customer Email *</span>
+                        <input
+                          type="email"
+                          value={editBookingDraft.customerEmail}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, customerEmail: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.customerEmail ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.customerEmail && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.customerEmail}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Pickup Location *</span>
+                        <input
+                          type="text"
+                          value={editBookingDraft.pickupLocation}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, pickupLocation: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.pickupLocation ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.pickupLocation && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.pickupLocation}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Drop Location *</span>
+                        <input
+                          type="text"
+                          value={editBookingDraft.dropLocation}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, dropLocation: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.dropLocation ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.dropLocation && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.dropLocation}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Pickup Date *</span>
+                        <input
+                          type="date"
+                          value={editBookingDraft.pickupDate}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, pickupDate: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.pickupDate ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.pickupDate && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.pickupDate}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Pickup Time *</span>
+                        <input
+                          type="time"
+                          value={editBookingDraft.pickupTime}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, pickupTime: e.target.value } : p))
+                          }
+                          className={`rounded-xl bg-white border px-3.5 py-2.5 text-sm ${
+                            editBookingErrors.pickupTime ? 'border-red-500' : 'border-[#C49A65]/30'
+                          }`}
+                        />
+                        {editBookingErrors.pickupTime && (
+                          <span className="text-[11px] text-red-600">{editBookingErrors.pickupTime}</span>
+                        )}
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Journey Type *</span>
+                        <select
+                          value={editBookingDraft.journeyType}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) =>
+                              p ? { ...p, journeyType: e.target.value as JourneyType } : p
+                            )
+                          }
+                          className="rounded-xl bg-white border border-[#C49A65]/30 px-3.5 py-2.5 text-sm"
+                        >
+                          {VALID_JOURNEY_TYPES.map((jt) => (
+                            <option key={jt} value={jt}>{jt}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#493323]">Selected Vehicle *</span>
+                        <select
+                          value={editBookingDraft.vehicleId}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, vehicleId: e.target.value } : p))
+                          }
+                          className="rounded-xl bg-white border border-[#C49A65]/30 px-3.5 py-2.5 text-sm"
+                        >
+                          {vehicles.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} ({v.category})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 sm:col-span-2">
+                        <span className="text-xs font-semibold text-[#493323]">Duty Package *</span>
+                        <select
+                          value={editBookingDraft.packageId}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) => (p ? { ...p, packageId: e.target.value } : p))
+                          }
+                          className="rounded-xl bg-white border border-[#C49A65]/30 px-3.5 py-2.5 text-sm"
+                        >
+                          {packages.map((pkg) => (
+                            <option key={pkg.id} value={pkg.id}>
+                              {pkg.code} — {pkg.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-1 sm:col-span-2">
+                        <span className="text-xs font-semibold text-[#493323]">
+                          Special Requirements (Optional)
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={editBookingDraft.specialRequirements}
+                          onChange={(e) =>
+                            setEditBookingDraft((p) =>
+                              p ? { ...p, specialRequirements: e.target.value } : p
+                            )
+                          }
+                          className="rounded-xl bg-white border border-[#C49A65]/30 px-3.5 py-2.5 text-sm resize-none"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#C49A65]/20">
+                      <button
+                        type="button"
+                        disabled={editBookingSaving}
+                        onClick={() => setEditingBooking(null)}
+                        className="px-4 py-2 rounded-xl border border-[#C49A65]/35 text-xs font-semibold text-[#493323] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={editBookingSaving}
+                        className="px-5 py-2 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] disabled:opacity-50 text-[#211A14] text-xs font-semibold cursor-pointer"
+                      >
+                        {editBookingSaving ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
             )}
           </div>

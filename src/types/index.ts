@@ -31,6 +31,10 @@ export interface EnquiryNotifications {
   mailtoUrl: string;
   emailSent: boolean;
   whatsappApiSent: boolean;
+  customerEmailSent?: boolean;
+  businessEmailStatus?: string;
+  customerEmailStatus?: string;
+  whatsappStatus?: string;
 }
 
 export interface BookingEnquiry {

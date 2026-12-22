@@ -59,6 +59,21 @@ export const BookingModal: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const stepContentRef = useRef<HTMLDivElement | null>(null);
+  const pickupDateInputRef = useRef<HTMLInputElement | null>(null);
+  const pickupTimeInputRef = useRef<HTMLInputElement | null>(null);
+
+  const openNativePicker = (input: HTMLInputElement | null) => {
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const pickerInput = input as HTMLInputElement & { showPicker?: () => void };
+    if (typeof pickerInput.showPicker === 'function') {
+      try {
+        pickerInput.showPicker();
+      } catch {
+        // Fallback: native focus/click handles picker on browsers without showPicker()
+      }
+    }
+  };
 
   const activeVehicles = vehicles.filter((v) => v.active);
   const activePackages = packages.filter((p) => p.active);
@@ -356,14 +371,16 @@ export const BookingModal: React.FC = () => {
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Pickup Date *</span>
                       <input
+                        ref={pickupDateInputRef}
                         type="date"
                         required
                         min={todayIso}
                         data-booking-field="pickupDate"
                         aria-invalid={Boolean(fieldErrors.pickupDate)}
                         value={bookingDraft.pickupDate}
+                        onClick={() => openNativePicker(pickupDateInputRef.current)}
                         onChange={(e) => updateDraftField('pickupDate', e.target.value)}
-                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm cursor-pointer focus:outline-none ${
                           fieldErrors.pickupDate
                             ? 'border-red-500 ring-1 ring-red-500/30'
                             : 'border-[#C49A65]/30 focus:border-[#C49A65]'
@@ -378,13 +395,15 @@ export const BookingModal: React.FC = () => {
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-semibold text-[#493323]">Pickup Time *</span>
                       <input
+                        ref={pickupTimeInputRef}
                         type="time"
                         required
                         data-booking-field="pickupTime"
                         aria-invalid={Boolean(fieldErrors.pickupTime)}
                         value={bookingDraft.pickupTime}
+                        onClick={() => openNativePicker(pickupTimeInputRef.current)}
                         onChange={(e) => updateDraftField('pickupTime', e.target.value)}
-                        className={`rounded-xl bg-white border px-4 py-3 text-sm focus:outline-none ${
+                        className={`rounded-xl bg-white border px-4 py-3 text-sm cursor-pointer focus:outline-none ${
                           fieldErrors.pickupTime
                             ? 'border-red-500 ring-1 ring-red-500/30'
                             : 'border-[#C49A65]/30 focus:border-[#C49A65]'
@@ -672,27 +691,16 @@ export const BookingModal: React.FC = () => {
 
                   <label className="flex flex-col gap-1.5">
                     <span className="text-xs font-semibold text-[#493323]">
-                      Special Requirements *
+                      Special Requirements (Optional)
                     </span>
                     <textarea
                       rows={3}
-                      required
                       data-booking-field="specialRequirements"
-                      aria-invalid={Boolean(fieldErrors.specialRequirements)}
                       value={bookingDraft.specialRequirements}
                       onChange={(e) => updateDraftField('specialRequirements', e.target.value)}
-                      placeholder='Flight number, multiple stops, corporate billing instructions, or "None"'
-                      className={`rounded-xl bg-white border px-4 py-3 text-sm resize-none focus:outline-none ${
-                        fieldErrors.specialRequirements
-                          ? 'border-red-500 ring-1 ring-red-500/30'
-                          : 'border-[#C49A65]/30 focus:border-[#C49A65]'
-                      }`}
+                      placeholder="Flight number, multiple stops, corporate billing instructions..."
+                      className="rounded-xl bg-white border border-[#C49A65]/30 focus:border-[#C49A65] px-4 py-3 text-sm resize-none focus:outline-none"
                     />
-                    {fieldErrors.specialRequirements && (
-                      <span className="text-xs font-medium text-red-600">
-                        {fieldErrors.specialRequirements}
-                      </span>
-                    )}
                   </label>
                 </div>
               )}
@@ -802,7 +810,7 @@ export const BookingModal: React.FC = () => {
                       <div className="flex justify-between gap-4">
                         <span className="text-[#817466]">Special Requirements</span>
                         <span className="font-semibold text-right text-[#211A14] max-w-xs break-words">
-                          {bookingDraft.specialRequirements}
+                          {bookingDraft.specialRequirements.trim() || 'None provided'}
                         </span>
                       </div>
                     </div>

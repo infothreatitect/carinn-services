@@ -26,9 +26,18 @@ cp .env.example .env
 Available variables in `.env.example`:
 
 - `PORT` — Backend server port (default: `5000`)
-- `ADMIN_USERNAME` / `ADMIN_PASSWORD` — Admin portal credentials
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — Optional SMTP settings for email notifications
-- `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` — Optional Meta WhatsApp Cloud API settings
+- `ADMIN_USERNAME` / `ADMIN_PASSWORD` — Admin portal credentials (always set a strong password in production)
+- `CORS_ORIGIN` — Comma-separated allowed frontend origins (e.g. `https://infothreatitect.github.io`)
+- `TRUST_PROXY` — Express `trust proxy` setting when behind a reverse proxy (e.g. `1` on Render/Railway/Nginx)
+- `VITE_API_BASE_URL` — Backend API base URL for separate static frontend hosting (e.g. `https://api.example.com`)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — Gmail SMTP settings (use a Google Account **App Password** with 2FA enabled)
+- `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION`, `WHATSAPP_RECIPIENT_NUMBER`, `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANG` — Meta WhatsApp Cloud API settings
+
+### Gmail SMTP & WhatsApp Cloud API Setup
+
+- **Gmail SMTP:** Enable 2-Step Verification on the Google account, create an **App Password** (16 characters), and set `SMTP_USER=carinnservices@gmail.com` and `SMTP_PASS=<app-password>` in your backend `.env` or hosting secrets.
+- **Meta WhatsApp Cloud API:** Create a Meta Business Portfolio & WhatsApp Business Account, register a dedicated API sender phone number (separate from personal WhatsApp), generate a System User permanent access token, and set `WHATSAPP_PHONE_NUMBER_ID` + `WHATSAPP_CLOUD_TOKEN`. Keep `WHATSAPP_RECIPIENT_NUMBER=919323811331` as the receiving number.
+- **Backend Hosting:** GitHub Pages hosts only static frontend files. Deploy the Express + SQLite backend to a persistent Node host (Render, Railway, or VPS with persistent disk for `server/carinn.db`) and configure `VITE_API_BASE_URL` in your frontend build environment.
 
 ### 3. Run in development
 

@@ -9,6 +9,11 @@ import {
 } from '../types';
 
 const TOKEN_KEY = 'carinn_admin_token';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+export function getApiBaseUrl(): string {
+  return API_BASE_URL;
+}
 
 export function getAdminToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -29,7 +34,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error(err.error || `Request failed: ${res.status}`);
@@ -64,6 +70,11 @@ export const api = {
     request<BookingEnquiry>(`/api/bookings/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }),
+  updateBooking: (id: string, draft: BookingDraft) =>
+    request<BookingEnquiry>(`/api/bookings/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(draft),
     }),
 
   // Contacts
