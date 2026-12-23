@@ -224,7 +224,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#211A14] pb-28 max-w-md mx-auto relative overflow-x-hidden shadow-2xl border-x border-[#C49A65]/15">
+    <div
+      className={`min-h-screen bg-[#FAF6F0] text-[#211A14] ${
+        screen === 'main' ? '' : 'pb-28'
+      } max-w-md mx-auto relative overflow-x-hidden shadow-2xl border-x border-[#C49A65]/15`}
+    >
       {/* Desktop-Style Sticky Header — Dark Espresso Glass */}
       <header className="sticky top-0 z-30 bg-[#211A14]/92 backdrop-blur-xl text-[#FAF6F0] border-b border-[#C49A65]/25 shadow-[0_12px_36px_rgba(0,0,0,0.24)] px-4 py-3 pt-safe flex items-center justify-between gap-2">
         {screen !== 'main' ? (
@@ -1176,6 +1180,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
           onClick={() => setInfoModal(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={infoModal === 'about' ? 'About CARINN SERVICES' : 'Terms and Privacy Policy'}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-3xl bg-[#FAF6F0] p-6 space-y-3 border border-[#C49A65]/35"
           >
@@ -1200,7 +1207,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
       {/* Desktop-Style Mobile Footer */}
       {screen === 'main' && (
-        <footer className="mt-6 bg-[#211A14] text-[#FAF6F0] border-t border-[#C49A65]/25 px-5 py-10 space-y-8">
+        <footer className="mt-6 bg-[#211A14] text-[#FAF6F0] border-t border-[#C49A65]/25 px-5 pt-10 pb-28 space-y-8">
           <div>
             <BrandLogo variant="dark" size="lg" showWordmark />
             <p className="mt-4 text-xs text-[#E9D3B3]/75 leading-relaxed">

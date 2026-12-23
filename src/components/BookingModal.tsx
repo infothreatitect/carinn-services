@@ -59,6 +59,7 @@ export const BookingModal: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const stepContentRef = useRef<HTMLDivElement | null>(null);
+  const stepperRef = useRef<HTMLDivElement | null>(null);
   const pickupDateInputRef = useRef<HTMLInputElement | null>(null);
   const pickupTimeInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -88,8 +89,22 @@ export const BookingModal: React.FC = () => {
       setFieldErrors({});
       setSubmitError(null);
       setIsSubmitting(false);
+      return;
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
   }, [isBookingModalOpen]);
+
+  useEffect(() => {
+    if (!isBookingModalOpen || !stepperRef.current) return;
+    const activeBtn = stepperRef.current.querySelector<HTMLElement>('[aria-current="step"]');
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [bookingModalStep, isBookingModalOpen]);
 
   const focusFirstInvalidField = (errors: BookingFieldErrors) => {
     const firstKey = Object.keys(errors)[0];
@@ -234,7 +249,7 @@ export const BookingModal: React.FC = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-[#211A14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#211A14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden"
           onClick={handleClose}
         >
           <motion.div
@@ -263,8 +278,11 @@ export const BookingModal: React.FC = () => {
 
             {/* Stepper */}
             {bookingModalStep <= 5 && (
-              <div className="px-6 pt-5 pb-3 border-b border-[#C49A65]/20 bg-white/50">
-                <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+              <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-[#C49A65]/20 bg-white/50">
+                <div
+                  ref={stepperRef}
+                  className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar"
+                >
                   {STEPS.slice(0, 5).map((label, idx) => {
                     const stepNum = idx + 1;
                     const done = bookingModalStep > stepNum;
@@ -310,7 +328,7 @@ export const BookingModal: React.FC = () => {
             )}
 
             {/* Step Content */}
-            <div ref={stepContentRef} className="p-6 sm:p-8 max-h-[75vh] overflow-y-auto">
+            <div ref={stepContentRef} className="p-5 sm:p-8 max-h-[68vh] sm:max-h-[75vh] overflow-y-auto">
               {/* STEP 1: Journey Details */}
               {bookingModalStep === 1 && (
                 <div className="space-y-4">
@@ -510,7 +528,9 @@ export const BookingModal: React.FC = () => {
                           <img
                             src={v.image}
                             alt={v.name}
-                            className="w-24 h-16 rounded-xl object-cover shrink-0"
+                            loading="eager"
+                            decoding="async"
+                            className="w-24 h-16 rounded-xl object-cover shrink-0 bg-[#E9D3B3]/25"
                           />
                           <div>
                             <span
@@ -567,7 +587,7 @@ export const BookingModal: React.FC = () => {
                           key={pkg.id}
                           type="button"
                           onClick={() => updateDraftField('packageId', pkg.id)}
-                          className={`text-left rounded-2xl p-5 border transition-all flex items-center justify-between gap-4 cursor-pointer ${
+                          className={`text-left rounded-2xl p-4 sm:p-5 border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 cursor-pointer ${
                             selected
                               ? 'bg-[#211A14] text-[#FAF6F0] border-[#C49A65] shadow-lg'
                               : 'bg-white text-[#211A14] border-[#C49A65]/25 hover:border-[#C49A65]'
