@@ -55,13 +55,21 @@ app.use((_req, res, next) => {
 });
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.includes(origin) || (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Origin not allowed by CORS'));
-    },
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    const host = req.headers.host;
+    const sameOrigin =
+      Boolean(origin && host) &&
+      (origin === `https://${host}` || origin === `http://${host}`);
+    const vercelMatch =
+      (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`) ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL &&
+        origin === `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+
+    if (!origin || sameOrigin || ALLOWED_ORIGINS.includes(origin) || vercelMatch) {
+      return callback(null, { origin: true });
+    }
+    return callback(new Error('Origin not allowed by CORS'));
   })
 );
 app.use(express.json({ limit: '64kb' }));
