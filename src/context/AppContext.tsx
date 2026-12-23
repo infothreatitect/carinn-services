@@ -165,16 +165,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSettings(data.settings);
         setApiConnected(true);
 
-        const bookings = await api.getBookings();
-        if (!cancelled) setBookingEnquiries(bookings);
-
         if (getAdminToken()) {
           try {
             const me = await api.adminMe();
             if (!cancelled) {
               setAdminUser(me.username);
-              const contacts = await api.getContacts();
-              if (!cancelled) setContactEnquiries(contacts);
+              const [bookings, contacts] = await Promise.all([
+                api.getBookings(),
+                api.getContacts(),
+              ]);
+              if (!cancelled) {
+                setBookingEnquiries(bookings);
+                setContactEnquiries(contacts);
+              }
             }
           } catch {
             setAdminToken(null);
