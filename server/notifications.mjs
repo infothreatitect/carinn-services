@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { db } from './db.mjs';
+import { dbAll, dbGet, dbRun } from './db.mjs';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -32,30 +32,33 @@ function isWhatsAppConfigured() {
   return Boolean(process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
-function getOutboxEntry(bookingId, channel) {
-  return db
-    .prepare('SELECT * FROM notification_outbox WHERE bookingId = ? AND channel = ?')
-    .get(bookingId, channel);
+async function getOutboxEntry(bookingId, channel) {
+  return dbGet('SELECT * FROM notification_outbox WHERE bookingId = ? AND channel = ?', [
+    bookingId,
+    channel,
+  ]);
 }
 
-function upsertOutboxEntry({ bookingId, channel, recipient, status, attempts, lastError }) {
+async function upsertOutboxEntry({ bookingId, channel, recipient, status, attempts, lastError }) {
   const now = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO notification_outbox (bookingId, channel, recipient, status, attempts, lastError, createdAt, updatedAt)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(bookingId, channel) DO UPDATE SET
-      recipient = excluded.recipient,
-      status = excluded.status,
-      attempts = excluded.attempts,
-      lastError = excluded.lastError,
-      updatedAt = excluded.updatedAt
-  `).run(bookingId, channel, recipient, status, attempts, lastError || null, now, now);
+  await dbRun(
+    `INSERT INTO notification_outbox (bookingId, channel, recipient, status, attempts, lastError, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(bookingId, channel) DO UPDATE SET
+       recipient = excluded.recipient,
+       status = excluded.status,
+       attempts = excluded.attempts,
+       lastError = excluded.lastError,
+       updatedAt = excluded.updatedAt`,
+    [bookingId, channel, recipient, status, attempts, lastError || null, now, now]
+  );
 }
 
-export function getBookingNotificationStatuses(bookingId) {
-  const rows = db
-    .prepare('SELECT channel, recipient, status, attempts, lastError, updatedAt FROM notification_outbox WHERE bookingId = ?')
-    .all(bookingId);
+export async function getBookingNotificationStatuses(bookingId) {
+  const rows = await dbAll(
+    'SELECT channel, recipient, status, attempts, lastError, updatedAt FROM notification_outbox WHERE bookingId = ?',
+    [bookingId]
+  );
   const byChannel = {};
   for (const row of rows) {
     byChannel[row.channel] = row;
@@ -233,7 +236,7 @@ async function sendWhatsAppCloudAlert(messageText, toNumber, booking = null) {
 }
 
 async function deliverWithOutbox({ bookingId, channel, recipient, sendFn }) {
-  const existing = getOutboxEntry(bookingId, channel);
+  const existing = await getOutboxEntry(bookingId, channel);
   if (existing && existing.status === 'SENT') {
     return { sent: true, status: 'SENT', duplicateSkipped: true };
   }
@@ -250,7 +253,7 @@ async function deliverWithOutbox({ bookingId, channel, recipient, sendFn }) {
     }
   }
 
-  upsertOutboxEntry({
+  await upsertOutboxEntry({
     bookingId,
     channel,
     recipient,

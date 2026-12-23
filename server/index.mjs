@@ -4,17 +4,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, initDatabase } from './db.mjs';
+import { dbAll, dbGet, dbRun, dbTransaction, initDatabase } from './db.mjs';
 import {
   dispatchBookingNotifications,
   dispatchContactNotifications,
   getBookingNotificationStatuses,
 } from './notifications.mjs';
-
-function getSiteSettings() {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('site');
-  return row ? JSON.parse(row.value) : {};
-}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.resolve(__dirname, '../.env');
@@ -23,8 +18,6 @@ if (fs.existsSync(ENV_PATH) && typeof process.loadEnvFile === 'function') {
 }
 const DIST_DIR = path.resolve(__dirname, '../dist');
 
-initDatabase();
-
 const app = express();
 const PORT = process.env.PORT || 5000;
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
@@ -32,10 +25,11 @@ const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'admin';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 
-// Only trust proxy headers when explicitly configured for the hosting environment
 const trustProxyEnv = process.env.TRUST_PROXY?.trim();
 if (trustProxyEnv) {
   app.set('trust proxy', /^\d+$/.test(trustProxyEnv) ? Number(trustProxyEnv) : trustProxyEnv);
+} else if (process.env.VERCEL) {
+  app.set('trust proxy', 1);
 } else {
   app.set('trust proxy', false);
 }
@@ -63,7 +57,7 @@ app.use((_req, res, next) => {
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin) || (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`)) {
         return callback(null, true);
       }
       return callback(new Error('Origin not allowed by CORS'));
@@ -71,6 +65,21 @@ app.use(
   })
 );
 app.use(express.json({ limit: '64kb' }));
+
+const asyncHandler = (fn) => (req, res, next) => {
+  Promise.resolve(fn(req, res, next)).catch(next);
+};
+
+// Ensure database schema & seed data are initialized before any API route
+app.use('/api', asyncHandler(async (_req, _res, next) => {
+  await initDatabase();
+  next();
+}));
+
+async function getSiteSettings() {
+  const row = await dbGet('SELECT value FROM settings WHERE key = ?', ['site']);
+  return row ? JSON.parse(row.value) : {};
+}
 
 function logSecurityEvent(event, details = {}) {
   console.warn(
@@ -91,73 +100,71 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-function cleanupExpiredRateLimits(now = Date.now()) {
-  db.prepare('DELETE FROM rate_limits WHERE windowExpiry <= ?').run(now);
+async function cleanupExpiredRateLimits(now = Date.now()) {
+  await dbRun('DELETE FROM rate_limits WHERE windowExpiry <= ?', [now]);
 }
 
-function checkRateLimitStatus(rawKey) {
+async function checkRateLimitStatus(rawKey) {
   const now = Date.now();
-  cleanupExpiredRateLimits(now);
+  await cleanupExpiredRateLimits(now);
   const key = hashRateLimitKey(rawKey);
-  const row = db
-    .prepare('SELECT count, windowStart, windowExpiry FROM rate_limits WHERE rateKey = ?')
-    .get(key);
-  if (!row || row.windowExpiry <= now) {
+  const row = await dbGet(
+    'SELECT count, windowStart, windowExpiry FROM rate_limits WHERE rateKey = ?',
+    [key]
+  );
+  if (!row || Number(row.windowExpiry) <= now) {
     return { count: 0, retryAfter: 0 };
   }
   return {
-    count: row.count,
-    retryAfter: Math.max(1, Math.ceil((row.windowExpiry - now) / 1000)),
+    count: Number(row.count),
+    retryAfter: Math.max(1, Math.ceil((Number(row.windowExpiry) - now) / 1000)),
   };
 }
 
-function incrementRateLimit(rawKey, windowMs = RATE_LIMIT_WINDOW_MS) {
+async function incrementRateLimit(rawKey, windowMs = RATE_LIMIT_WINDOW_MS) {
   const now = Date.now();
   const key = hashRateLimitKey(rawKey);
   const nowIso = new Date(now).toISOString();
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare('DELETE FROM rate_limits WHERE windowExpiry <= ?').run(now);
-    const row = db
-      .prepare('SELECT count, windowStart, windowExpiry FROM rate_limits WHERE rateKey = ?')
-      .get(key);
+  return dbTransaction(async (tx) => {
+    await tx.run('DELETE FROM rate_limits WHERE windowExpiry <= ?', [now]);
+    const row = await tx.get(
+      'SELECT count, windowStart, windowExpiry FROM rate_limits WHERE rateKey = ?',
+      [key]
+    );
     let nextCount = 1;
     let windowStart = now;
     let windowExpiry = now + windowMs;
-    if (row && row.windowExpiry > now) {
-      nextCount = row.count + 1;
-      windowStart = row.windowStart;
-      windowExpiry = row.windowExpiry;
+    if (row && Number(row.windowExpiry) > now) {
+      nextCount = Number(row.count) + 1;
+      windowStart = Number(row.windowStart);
+      windowExpiry = Number(row.windowExpiry);
     }
-    db.prepare(`
-      INSERT INTO rate_limits (rateKey, count, windowStart, windowExpiry, updatedAt)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(rateKey) DO UPDATE SET
-        count = excluded.count,
-        windowStart = excluded.windowStart,
-        windowExpiry = excluded.windowExpiry,
-        updatedAt = excluded.updatedAt
-    `).run(key, nextCount, windowStart, windowExpiry, nowIso);
-    db.exec('COMMIT');
+    await tx.run(
+      `INSERT INTO rate_limits (rateKey, count, windowStart, windowExpiry, updatedAt)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(rateKey) DO UPDATE SET
+         count = excluded.count,
+         windowStart = excluded.windowStart,
+         windowExpiry = excluded.windowExpiry,
+         updatedAt = excluded.updatedAt`,
+      [key, nextCount, windowStart, windowExpiry, nowIso]
+    );
     return {
       count: nextCount,
       retryAfter: Math.max(1, Math.ceil((windowExpiry - now) / 1000)),
     };
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 }
 
-function resetRateLimit(rawKey) {
-  db.prepare('DELETE FROM rate_limits WHERE rateKey = ?').run(hashRateLimitKey(rawKey));
+async function resetRateLimit(rawKey) {
+  await dbRun('DELETE FROM rate_limits WHERE rateKey = ?', [hashRateLimitKey(rawKey)]);
 }
 
 function createPersistentRateLimiter({ scope, max, windowMs = RATE_LIMIT_WINDOW_MS, message }) {
-  return (req, res, next) => {
+  return asyncHandler(async (req, res, next) => {
     const ip = getClientIp(req);
-    const status = incrementRateLimit(`${scope}:${ip}`, windowMs);
+    const status = await incrementRateLimit(`${scope}:${ip}`, windowMs);
     if (status.count > max) {
       logSecurityEvent('RATE_LIMIT_EXCEEDED', { ip, scope, path: req.path, count: status.count });
       res.setHeader('Retry-After', String(status.retryAfter));
@@ -167,7 +174,7 @@ function createPersistentRateLimiter({ scope, max, windowMs = RATE_LIMIT_WINDOW_
       });
     }
     return next();
-  };
+  });
 }
 
 const bookingRateLimiter = createPersistentRateLimiter({
@@ -212,25 +219,26 @@ function mapPackageRow(row) {
   };
 }
 
-function requireAdmin(req, res, next) {
+const requireAdmin = asyncHandler(async (req, res, next) => {
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) {
     return res.status(401).json({ error: 'Authentication required' });
   }
-  const session = db
-    .prepare('SELECT token, username, expiresAt FROM admin_sessions WHERE token = ?')
-    .get(token);
+  const session = await dbGet(
+    'SELECT token, username, expiresAt FROM admin_sessions WHERE token = ?',
+    [token]
+  );
   if (!session) {
     return res.status(401).json({ error: 'Invalid or expired session' });
   }
   if (session.expiresAt && new Date(session.expiresAt).getTime() <= Date.now()) {
-    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+    await dbRun('DELETE FROM admin_sessions WHERE token = ?', [token]);
     return res.status(401).json({ error: 'Session expired. Please sign in again.' });
   }
   req.admin = session;
   next();
-}
+});
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -238,16 +246,21 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Bootstrap public data
-app.get('/api/bootstrap', (_req, res) => {
-  const vehicles = db.prepare('SELECT * FROM vehicles').all().map(mapVehicleRow);
-  const packages = db.prepare('SELECT * FROM packages').all().map(mapPackageRow);
-  const settingsRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('site');
-  const settings = settingsRow ? JSON.parse(settingsRow.value) : {};
-  res.json({ vehicles, packages, settings });
-});
+app.get('/api/bootstrap', asyncHandler(async (_req, res) => {
+  const [vehicleRows, packageRows, settings] = await Promise.all([
+    dbAll('SELECT * FROM vehicles'),
+    dbAll('SELECT * FROM packages'),
+    getSiteSettings(),
+  ]);
+  res.json({
+    vehicles: vehicleRows.map(mapVehicleRow),
+    packages: packageRows.map(mapPackageRow),
+    settings,
+  });
+}));
 
 // Admin Auth
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', asyncHandler(async (req, res) => {
   const { username, password } = req.body || {};
   const userStr = typeof username === 'string' ? username.trim() : '';
   const passStr = typeof password === 'string' ? password : '';
@@ -256,8 +269,10 @@ app.post('/api/admin/login', (req, res) => {
   const userKey = `login_fail:user:${ip}:${normalizedUser}`;
   const ipKey = `login_fail:ip:${ip}`;
 
-  const userStatus = checkRateLimitStatus(userKey);
-  const ipStatus = checkRateLimitStatus(ipKey);
+  const [userStatus, ipStatus] = await Promise.all([
+    checkRateLimitStatus(userKey),
+    checkRateLimitStatus(ipKey),
+  ]);
   if (userStatus.count >= 5 || ipStatus.count >= 20) {
     const retryAfter = Math.max(userStatus.retryAfter, ipStatus.retryAfter, 1);
     logSecurityEvent('ADMIN_LOGIN_RATE_LIMITED', { ip, username: normalizedUser.slice(0, 40) });
@@ -269,8 +284,8 @@ app.post('/api/admin/login', (req, res) => {
   }
 
   if (!safeEqualStrings(userStr, ADMIN_USER) || !safeEqualStrings(passStr, ADMIN_PASS)) {
-    const nextUser = incrementRateLimit(userKey, RATE_LIMIT_WINDOW_MS);
-    incrementRateLimit(ipKey, RATE_LIMIT_WINDOW_MS);
+    const nextUser = await incrementRateLimit(userKey, RATE_LIMIT_WINDOW_MS);
+    await incrementRateLimit(ipKey, RATE_LIMIT_WINDOW_MS);
     logSecurityEvent('ADMIN_LOGIN_FAILED', {
       ip,
       username: normalizedUser.slice(0, 40),
@@ -279,179 +294,188 @@ app.post('/api/admin/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
-  resetRateLimit(userKey);
+  await resetRateLimit(userKey);
   const token = crypto.randomBytes(24).toString('hex');
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
   const expiresAt = new Date(now + SESSION_TTL_MS).toISOString();
-  db.prepare('INSERT INTO admin_sessions (token, username, createdAt, expiresAt) VALUES (?, ?, ?, ?)').run(
-    token,
-    userStr,
-    createdAt,
-    expiresAt
+  await dbRun(
+    'INSERT INTO admin_sessions (token, username, createdAt, expiresAt) VALUES (?, ?, ?, ?)',
+    [token, userStr, createdAt, expiresAt]
   );
   logSecurityEvent('ADMIN_LOGIN_SUCCESS', { username: userStr });
   res.json({ token, username: userStr });
-});
+}));
 
 app.get('/api/admin/me', requireAdmin, (req, res) => {
   res.json({ username: req.admin.username });
 });
 
-app.get('/api/admin/stats', requireAdmin, (_req, res) => {
-  const totalBookings = db.prepare('SELECT COUNT(*) AS cnt FROM bookings').get().cnt;
-  const newBookings = db.prepare("SELECT COUNT(*) AS cnt FROM bookings WHERE status = 'New'").get().cnt;
-  const activeVehicles = db.prepare('SELECT COUNT(*) AS cnt FROM vehicles WHERE active = 1').get().cnt;
-  const totalContacts = db.prepare('SELECT COUNT(*) AS cnt FROM contacts').get().cnt;
-  res.json({ totalBookings, newBookings, activeVehicles, totalContacts });
-});
+app.get('/api/admin/stats', requireAdmin, asyncHandler(async (_req, res) => {
+  const [totalBookings, newBookings, activeVehicles, totalContacts] = await Promise.all([
+    dbGet('SELECT COUNT(*) AS cnt FROM bookings'),
+    dbGet("SELECT COUNT(*) AS cnt FROM bookings WHERE status = 'New'"),
+    dbGet('SELECT COUNT(*) AS cnt FROM vehicles WHERE active = 1'),
+    dbGet('SELECT COUNT(*) AS cnt FROM contacts'),
+  ]);
+  res.json({
+    totalBookings: Number(totalBookings?.cnt || 0),
+    newBookings: Number(newBookings?.cnt || 0),
+    activeVehicles: Number(activeVehicles?.cnt || 0),
+    totalContacts: Number(totalContacts?.cnt || 0),
+  });
+}));
 
-app.get('/api/admin/customers', requireAdmin, (_req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT customerName AS name, customerMobile AS mobile, MAX(customerEmail) AS email,
-              COUNT(*) AS count, MAX(createdAt) AS lastEnquiry
-       FROM bookings
-       WHERE customerMobile != '' OR customerName != ''
-       GROUP BY COALESCE(NULLIF(customerMobile, ''), customerName)
-       ORDER BY lastEnquiry DESC`
-    )
-    .all();
+app.get('/api/admin/customers', requireAdmin, asyncHandler(async (_req, res) => {
+  const rows = await dbAll(
+    `SELECT customerName AS name, customerMobile AS mobile, MAX(customerEmail) AS email,
+            COUNT(*) AS count, MAX(createdAt) AS lastEnquiry
+     FROM bookings
+     WHERE customerMobile != '' OR customerName != ''
+     GROUP BY COALESCE(NULLIF(customerMobile, ''), customerName)
+     ORDER BY lastEnquiry DESC`
+  );
   res.json(rows);
-});
+}));
 
-app.post('/api/admin/logout', requireAdmin, (req, res) => {
-  db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(req.admin.token);
+app.post('/api/admin/logout', requireAdmin, asyncHandler(async (req, res) => {
+  await dbRun('DELETE FROM admin_sessions WHERE token = ?', [req.admin.token]);
   res.json({ ok: true });
-});
+}));
 
 // Vehicles
-app.get('/api/vehicles', (_req, res) => {
-  const vehicles = db.prepare('SELECT * FROM vehicles').all().map(mapVehicleRow);
-  res.json(vehicles);
-});
+app.get('/api/vehicles', asyncHandler(async (_req, res) => {
+  const vehicles = await dbAll('SELECT * FROM vehicles');
+  res.json(vehicles.map(mapVehicleRow));
+}));
 
-app.post('/api/vehicles', requireAdmin, (req, res) => {
+app.post('/api/vehicles', requireAdmin, asyncHandler(async (req, res) => {
   const { name, category, image, passengerPlaceholder, luggagePlaceholder, summary, highlights, active } = req.body || {};
   if (!name || !category) {
     return res.status(400).json({ error: 'Name and category are required' });
   }
   const id = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
-  db.prepare(`
-    INSERT INTO vehicles (id, name, category, image, passengerPlaceholder, luggagePlaceholder, summary, highlights, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    name,
-    category,
-    image || '/images/vehicles/dzire.png',
-    passengerPlaceholder || 'Confirmed on Enquiry',
-    luggagePlaceholder || 'Confirmed on Enquiry',
-    summary || '',
-    JSON.stringify(Array.isArray(highlights) ? highlights : [`${category} Class`, 'Chauffeur-Driven']),
-    active === false ? 0 : 1
+  await dbRun(
+    `INSERT INTO vehicles (id, name, category, image, passengerPlaceholder, luggagePlaceholder, summary, highlights, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      name,
+      category,
+      image || '/images/vehicles/dzire.png',
+      passengerPlaceholder || 'Confirmed on Enquiry',
+      luggagePlaceholder || 'Confirmed on Enquiry',
+      summary || '',
+      JSON.stringify(Array.isArray(highlights) ? highlights : [`${category} Class`, 'Chauffeur-Driven']),
+      active === false ? 0 : 1,
+    ]
   );
-  const created = db.prepare('SELECT * FROM vehicles WHERE id = ?').get(id);
+  const created = await dbGet('SELECT * FROM vehicles WHERE id = ?', [id]);
   res.status(201).json(mapVehicleRow(created));
-});
+}));
 
-app.put('/api/vehicles/:id', requireAdmin, (req, res) => {
+app.put('/api/vehicles/:id', requireAdmin, asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const existing = db.prepare('SELECT * FROM vehicles WHERE id = ?').get(id);
+  const existing = await dbGet('SELECT * FROM vehicles WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: 'Vehicle not found' });
 
   const { name, category, image, passengerPlaceholder, luggagePlaceholder, summary, highlights, active } = req.body || {};
-  db.prepare(`
-    UPDATE vehicles
-    SET name = ?, category = ?, image = ?, passengerPlaceholder = ?, luggagePlaceholder = ?, summary = ?, highlights = ?, active = ?
-    WHERE id = ?
-  `).run(
-    name ?? existing.name,
-    category ?? existing.category,
-    image ?? existing.image,
-    passengerPlaceholder ?? existing.passengerPlaceholder,
-    luggagePlaceholder ?? existing.luggagePlaceholder,
-    summary ?? existing.summary,
-    highlights ? JSON.stringify(highlights) : existing.highlights,
-    typeof active === 'boolean' ? (active ? 1 : 0) : existing.active,
-    id
+  await dbRun(
+    `UPDATE vehicles
+     SET name = ?, category = ?, image = ?, passengerPlaceholder = ?, luggagePlaceholder = ?, summary = ?, highlights = ?, active = ?
+     WHERE id = ?`,
+    [
+      name ?? existing.name,
+      category ?? existing.category,
+      image ?? existing.image,
+      passengerPlaceholder ?? existing.passengerPlaceholder,
+      luggagePlaceholder ?? existing.luggagePlaceholder,
+      summary ?? existing.summary,
+      highlights ? JSON.stringify(highlights) : existing.highlights,
+      typeof active === 'boolean' ? (active ? 1 : 0) : existing.active,
+      id,
+    ]
   );
-  const updated = db.prepare('SELECT * FROM vehicles WHERE id = ?').get(id);
+  const updated = await dbGet('SELECT * FROM vehicles WHERE id = ?', [id]);
   res.json(mapVehicleRow(updated));
-});
+}));
 
-app.delete('/api/vehicles/:id', requireAdmin, (req, res) => {
-  const result = db.prepare('DELETE FROM vehicles WHERE id = ?').run(req.params.id);
+app.delete('/api/vehicles/:id', requireAdmin, asyncHandler(async (req, res) => {
+  const result = await dbRun('DELETE FROM vehicles WHERE id = ?', [req.params.id]);
   if (result.changes === 0) return res.status(404).json({ error: 'Vehicle not found' });
   res.json({ ok: true });
-});
+}));
 
 // Packages
-app.get('/api/packages', (_req, res) => {
-  const packages = db.prepare('SELECT * FROM packages').all().map(mapPackageRow);
-  res.json(packages);
-});
+app.get('/api/packages', asyncHandler(async (_req, res) => {
+  const packages = await dbAll('SELECT * FROM packages');
+  res.json(packages.map(mapPackageRow));
+}));
 
-app.post('/api/packages', requireAdmin, (req, res) => {
+app.post('/api/packages', requireAdmin, asyncHandler(async (req, res) => {
   const { code, title, description, pricingLabel, iconName, active } = req.body || {};
   if (!title) return res.status(400).json({ error: 'Package title is required' });
   const id = `pkg-${Date.now().toString(36)}`;
-  db.prepare(`
-    INSERT INTO packages (id, code, title, description, pricingLabel, iconName, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    code || 'CUSTOM',
-    title,
-    description || '',
-    pricingLabel || 'Contact for Pricing',
-    iconName || 'clock',
-    active === false ? 0 : 1
+  await dbRun(
+    `INSERT INTO packages (id, code, title, description, pricingLabel, iconName, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      code || 'CUSTOM',
+      title,
+      description || '',
+      pricingLabel || 'Contact for Pricing',
+      iconName || 'clock',
+      active === false ? 0 : 1,
+    ]
   );
-  const created = db.prepare('SELECT * FROM packages WHERE id = ?').get(id);
+  const created = await dbGet('SELECT * FROM packages WHERE id = ?', [id]);
   res.status(201).json(mapPackageRow(created));
-});
+}));
 
-app.put('/api/packages/:id', requireAdmin, (req, res) => {
+app.put('/api/packages/:id', requireAdmin, asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const existing = db.prepare('SELECT * FROM packages WHERE id = ?').get(id);
+  const existing = await dbGet('SELECT * FROM packages WHERE id = ?', [id]);
   if (!existing) return res.status(404).json({ error: 'Package not found' });
 
   const { code, title, description, pricingLabel, iconName, active } = req.body || {};
-  db.prepare(`
-    UPDATE packages
-    SET code = ?, title = ?, description = ?, pricingLabel = ?, iconName = ?, active = ?
-    WHERE id = ?
-  `).run(
-    code ?? existing.code,
-    title ?? existing.title,
-    description ?? existing.description,
-    pricingLabel ?? existing.pricingLabel,
-    iconName ?? existing.iconName,
-    typeof active === 'boolean' ? (active ? 1 : 0) : existing.active,
-    id
+  await dbRun(
+    `UPDATE packages
+     SET code = ?, title = ?, description = ?, pricingLabel = ?, iconName = ?, active = ?
+     WHERE id = ?`,
+    [
+      code ?? existing.code,
+      title ?? existing.title,
+      description ?? existing.description,
+      pricingLabel ?? existing.pricingLabel,
+      iconName ?? existing.iconName,
+      typeof active === 'boolean' ? (active ? 1 : 0) : existing.active,
+      id,
+    ]
   );
-  const updated = db.prepare('SELECT * FROM packages WHERE id = ?').get(id);
+  const updated = await dbGet('SELECT * FROM packages WHERE id = ?', [id]);
   res.json(mapPackageRow(updated));
-});
+}));
 
-app.delete('/api/packages/:id', requireAdmin, (req, res) => {
-  const result = db.prepare('DELETE FROM packages WHERE id = ?').run(req.params.id);
+app.delete('/api/packages/:id', requireAdmin, asyncHandler(async (req, res) => {
+  const result = await dbRun('DELETE FROM packages WHERE id = ?', [req.params.id]);
   if (result.changes === 0) return res.status(404).json({ error: 'Package not found' });
   res.json({ ok: true });
-});
+}));
 
 // Booking Enquiries
-app.get('/api/bookings', requireAdmin, (_req, res) => {
-  const bookings = db.prepare('SELECT * FROM bookings ORDER BY createdAt DESC').all();
-  const enriched = bookings.map((b) => ({
-    ...b,
-    outbox: getBookingNotificationStatuses(b.id),
-  }));
+app.get('/api/bookings', requireAdmin, asyncHandler(async (_req, res) => {
+  const bookings = await dbAll('SELECT * FROM bookings ORDER BY createdAt DESC');
+  const enriched = await Promise.all(
+    bookings.map(async (b) => ({
+      ...b,
+      outbox: await getBookingNotificationStatuses(b.id),
+    }))
+  );
   res.json(enriched);
-});
+}));
 
-app.post('/api/bookings', bookingRateLimiter, async (req, res) => {
+app.post('/api/bookings', bookingRateLimiter, asyncHandler(async (req, res) => {
   const body = req.body || {};
   const pickupLocation = typeof body.pickupLocation === 'string' ? body.pickupLocation.trim() : '';
   const dropLocation = typeof body.dropLocation === 'string' ? body.dropLocation.trim() : '';
@@ -485,12 +509,12 @@ app.post('/api/bookings', bookingRateLimiter, async (req, res) => {
   }
 
   const vehicle = vehicleId
-    ? db.prepare('SELECT id, name FROM vehicles WHERE id = ? AND active = 1').get(vehicleId)
+    ? await dbGet('SELECT id, name FROM vehicles WHERE id = ? AND active = 1', [vehicleId])
     : null;
   if (!vehicle) fieldErrors.vehicleId = 'Valid active vehicle is required.';
 
   const pkg = packageId
-    ? db.prepare('SELECT id, title FROM packages WHERE id = ? AND active = 1').get(packageId)
+    ? await dbGet('SELECT id, title FROM packages WHERE id = ? AND active = 1', [packageId])
     : null;
   if (!pkg) fieldErrors.packageId = 'Valid active duty package is required.';
 
@@ -512,37 +536,39 @@ app.post('/api/bookings', bookingRateLimiter, async (req, res) => {
 
   const id = generateEnquiryId('CRN');
   const createdAt = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO bookings (
+  await dbRun(
+    `INSERT INTO bookings (
       id, createdAt, status, pickupLocation, dropLocation, pickupDate, pickupTime,
       journeyType, vehicleId, vehicleName, packageId, packageTitle,
       customerName, customerMobile, customerEmail, specialRequirements
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    createdAt,
-    'New',
-    pickupLocation,
-    dropLocation,
-    pickupDate,
-    pickupTime,
-    journeyType,
-    vehicle.id,
-    vehicle.name,
-    pkg.id,
-    pkg.title,
-    customerName,
-    customerMobile,
-    customerEmail,
-    specialRequirements
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      createdAt,
+      'New',
+      pickupLocation,
+      dropLocation,
+      pickupDate,
+      pickupTime,
+      journeyType,
+      vehicle.id,
+      vehicle.name,
+      pkg.id,
+      pkg.title,
+      customerName,
+      customerMobile,
+      customerEmail,
+      specialRequirements,
+    ]
   );
-  const created = db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
-  const notifications = await dispatchBookingNotifications(created, getSiteSettings());
+  const created = await dbGet('SELECT * FROM bookings WHERE id = ?', [id]);
+  const settings = await getSiteSettings();
+  const notifications = await dispatchBookingNotifications(created, settings);
   res.status(201).json({ ...created, notifications });
-});
+}));
 
-app.put('/api/bookings/:id', requireAdmin, (req, res) => {
-  const existing = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
+app.put('/api/bookings/:id', requireAdmin, asyncHandler(async (req, res) => {
+  const existing = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
   if (!existing) {
     return res.status(404).json({ error: 'Booking not found' });
   }
@@ -575,14 +601,10 @@ app.put('/api/bookings/:id', requireAdmin, (req, res) => {
     fieldErrors.journeyType = 'Valid journey type is required.';
   }
 
-  const vehicle = vehicleId
-    ? db.prepare('SELECT id, name FROM vehicles WHERE id = ?').get(vehicleId)
-    : null;
+  const vehicle = vehicleId ? await dbGet('SELECT id, name FROM vehicles WHERE id = ?', [vehicleId]) : null;
   if (!vehicle) fieldErrors.vehicleId = 'Valid vehicle is required.';
 
-  const pkg = packageId
-    ? db.prepare('SELECT id, title FROM packages WHERE id = ?').get(packageId)
-    : null;
+  const pkg = packageId ? await dbGet('SELECT id, title FROM packages WHERE id = ?', [packageId]) : null;
   if (!pkg) fieldErrors.packageId = 'Valid duty package is required.';
 
   if (customerName.length < 2) fieldErrors.customerName = 'Customer full name is required.';
@@ -631,49 +653,46 @@ app.put('/api/bookings/:id', requireAdmin, (req, res) => {
     }
   }
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare(`
-      UPDATE bookings
-      SET pickupLocation = ?, dropLocation = ?, pickupDate = ?, pickupTime = ?,
-          journeyType = ?, vehicleId = ?, vehicleName = ?, packageId = ?, packageTitle = ?,
-          customerName = ?, customerMobile = ?, customerEmail = ?, specialRequirements = ?
-      WHERE id = ?
-    `).run(
-      nextValues.pickupLocation,
-      nextValues.dropLocation,
-      nextValues.pickupDate,
-      nextValues.pickupTime,
-      nextValues.journeyType,
-      nextValues.vehicleId,
-      nextValues.vehicleName,
-      nextValues.packageId,
-      nextValues.packageTitle,
-      nextValues.customerName,
-      nextValues.customerMobile,
-      nextValues.customerEmail,
-      nextValues.specialRequirements,
-      existing.id
+  await dbTransaction(async (tx) => {
+    await tx.run(
+      `UPDATE bookings
+       SET pickupLocation = ?, dropLocation = ?, pickupDate = ?, pickupTime = ?,
+           journeyType = ?, vehicleId = ?, vehicleName = ?, packageId = ?, packageTitle = ?,
+           customerName = ?, customerMobile = ?, customerEmail = ?, specialRequirements = ?
+       WHERE id = ?`,
+      [
+        nextValues.pickupLocation,
+        nextValues.dropLocation,
+        nextValues.pickupDate,
+        nextValues.pickupTime,
+        nextValues.journeyType,
+        nextValues.vehicleId,
+        nextValues.vehicleName,
+        nextValues.packageId,
+        nextValues.packageTitle,
+        nextValues.customerName,
+        nextValues.customerMobile,
+        nextValues.customerEmail,
+        nextValues.specialRequirements,
+        existing.id,
+      ]
     );
 
     if (changedFields.length > 0) {
-      db.prepare(`
-        INSERT INTO booking_audit_logs (bookingId, adminUsername, editedAt, changedFields, previousValues, updatedValues)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(
-        existing.id,
-        req.admin.username,
-        new Date().toISOString(),
-        JSON.stringify(changedFields),
-        JSON.stringify(previousValues),
-        JSON.stringify(updatedValues)
+      await tx.run(
+        `INSERT INTO booking_audit_logs (bookingId, adminUsername, editedAt, changedFields, previousValues, updatedValues)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          existing.id,
+          req.admin.username,
+          new Date().toISOString(),
+          JSON.stringify(changedFields),
+          JSON.stringify(previousValues),
+          JSON.stringify(updatedValues),
+        ]
       );
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 
   if (changedFields.length > 0) {
     logSecurityEvent('ADMIN_BOOKING_EDITED', {
@@ -683,14 +702,15 @@ app.put('/api/bookings/:id', requireAdmin, (req, res) => {
     });
   }
 
-  const updated = db.prepare('SELECT * FROM bookings WHERE id = ?').get(existing.id);
-  res.json({ ...updated, outbox: getBookingNotificationStatuses(existing.id) });
-});
+  const updated = await dbGet('SELECT * FROM bookings WHERE id = ?', [existing.id]);
+  res.json({ ...updated, outbox: await getBookingNotificationStatuses(existing.id) });
+}));
 
-app.get('/api/bookings/:id/audit', requireAdmin, (req, res) => {
-  const rows = db
-    .prepare('SELECT * FROM booking_audit_logs WHERE bookingId = ? ORDER BY editedAt DESC')
-    .all(req.params.id);
+app.get('/api/bookings/:id/audit', requireAdmin, asyncHandler(async (req, res) => {
+  const rows = await dbAll(
+    'SELECT * FROM booking_audit_logs WHERE bookingId = ? ORDER BY editedAt DESC',
+    [req.params.id]
+  );
   res.json(
     rows.map((r) => ({
       ...r,
@@ -699,33 +719,33 @@ app.get('/api/bookings/:id/audit', requireAdmin, (req, res) => {
       updatedValues: JSON.parse(r.updatedValues || '{}'),
     }))
   );
-});
+}));
 
-app.patch('/api/bookings/:id/status', requireAdmin, (req, res) => {
+app.patch('/api/bookings/:id/status', requireAdmin, asyncHandler(async (req, res) => {
   const { status } = req.body || {};
   const valid = ['New', 'Contacted', 'Pending', 'Confirmed', 'Cancelled'];
   if (!valid.includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
-  const result = db.prepare('UPDATE bookings SET status = ? WHERE id = ?').run(status, req.params.id);
+  const result = await dbRun('UPDATE bookings SET status = ? WHERE id = ?', [status, req.params.id]);
   if (result.changes === 0) return res.status(404).json({ error: 'Booking not found' });
-  const updated = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
+  const updated = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
   res.json(updated);
-});
+}));
 
-app.delete('/api/bookings/:id', requireAdmin, (req, res) => {
-  const result = db.prepare('DELETE FROM bookings WHERE id = ?').run(req.params.id);
+app.delete('/api/bookings/:id', requireAdmin, asyncHandler(async (req, res) => {
+  const result = await dbRun('DELETE FROM bookings WHERE id = ?', [req.params.id]);
   if (result.changes === 0) return res.status(404).json({ error: 'Booking not found' });
   res.json({ ok: true });
-});
+}));
 
 // Contact Enquiries
-app.get('/api/contacts', requireAdmin, (_req, res) => {
-  const contacts = db.prepare('SELECT * FROM contacts ORDER BY createdAt DESC').all();
+app.get('/api/contacts', requireAdmin, asyncHandler(async (_req, res) => {
+  const contacts = await dbAll('SELECT * FROM contacts ORDER BY createdAt DESC');
   res.json(contacts);
-});
+}));
 
-app.post('/api/contacts', contactRateLimiter, async (req, res) => {
+app.post('/api/contacts', contactRateLimiter, asyncHandler(async (req, res) => {
   const body = req.body || {};
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const mobile = typeof body.mobile === 'string' ? body.mobile.trim() : '';
@@ -745,43 +765,43 @@ app.post('/api/contacts', contactRateLimiter, async (req, res) => {
 
   const id = generateEnquiryId('MSG');
   const createdAt = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO contacts (id, createdAt, name, mobile, email, message, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(id, createdAt, name, mobile, email, message.slice(0, 2000), 'New');
-  const created = db.prepare('SELECT * FROM contacts WHERE id = ?').get(id);
-  const notifications = await dispatchContactNotifications(created, getSiteSettings());
+  await dbRun(
+    `INSERT INTO contacts (id, createdAt, name, mobile, email, message, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, createdAt, name, mobile, email, message.slice(0, 2000), 'New']
+  );
+  const created = await dbGet('SELECT * FROM contacts WHERE id = ?', [id]);
+  const settings = await getSiteSettings();
+  const notifications = await dispatchContactNotifications(created, settings);
   res.status(201).json({ ...created, notifications });
-});
+}));
 
-app.patch('/api/contacts/:id/status', requireAdmin, (req, res) => {
+app.patch('/api/contacts/:id/status', requireAdmin, asyncHandler(async (req, res) => {
   const { status } = req.body || {};
   const valid = ['New', 'Contacted', 'Pending', 'Confirmed', 'Cancelled'];
   if (!valid.includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
-  const result = db.prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, req.params.id);
+  const result = await dbRun('UPDATE contacts SET status = ? WHERE id = ?', [status, req.params.id]);
   if (result.changes === 0) return res.status(404).json({ error: 'Contact not found' });
-  const updated = db.prepare('SELECT * FROM contacts WHERE id = ?').get(req.params.id);
+  const updated = await dbGet('SELECT * FROM contacts WHERE id = ?', [req.params.id]);
   res.json(updated);
-});
+}));
 
-app.delete('/api/contacts/:id', requireAdmin, (req, res) => {
-  const result = db.prepare('DELETE FROM contacts WHERE id = ?').run(req.params.id);
+app.delete('/api/contacts/:id', requireAdmin, asyncHandler(async (req, res) => {
+  const result = await dbRun('DELETE FROM contacts WHERE id = ?', [req.params.id]);
   if (result.changes === 0) return res.status(404).json({ error: 'Contact not found' });
   res.json({ ok: true });
-});
+}));
 
 // Settings
-app.get('/api/settings', (_req, res) => {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('site');
-  res.json(row ? JSON.parse(row.value) : {});
-});
+app.get('/api/settings', asyncHandler(async (_req, res) => {
+  res.json(await getSiteSettings());
+}));
 
-app.put('/api/settings', requireAdmin, (req, res) => {
+app.put('/api/settings', requireAdmin, asyncHandler(async (req, res) => {
   const body = req.body || {};
-  const existingRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('site');
-  const existing = existingRow ? JSON.parse(existingRow.value) : {};
+  const existing = await getSiteSettings();
   const allowedKeys = [
     'brandName',
     'tagline',
@@ -797,16 +817,21 @@ app.put('/api/settings', requireAdmin, (req, res) => {
       next[key] = body[key].trim();
     }
   }
-  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
+  await dbRun('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [
     'site',
-    JSON.stringify(next)
-  );
+    JSON.stringify(next),
+  ]);
   logSecurityEvent('ADMIN_SETTINGS_UPDATED', { username: req.admin.username });
   res.json(next);
+}));
+
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
-// Serve built frontend in production (supports /admin and SPA routes)
-if (fs.existsSync(DIST_DIR)) {
+// Serve built frontend when running standalone Express server (non-Vercel)
+if (!process.env.VERCEL && fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
@@ -814,6 +839,17 @@ if (fs.existsSync(DIST_DIR)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`CARINN SERVICES API listening on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  initDatabase()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`CARINN SERVICES API listening on http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to initialize database:', err);
+      process.exit(1);
+    });
+}
+
+export default app;
