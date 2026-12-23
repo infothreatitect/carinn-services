@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: carinn-services-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: https://infothreatitect.github.io
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        value: '"CARINN SERVICES" <d3007671@gmail.com>'
+      - key: CONTACT_TO_EMAIL
+        value: d3007671@gmail.com
+      - key: WHATSAPP_API_VERSION
+        value: v22.0
+      - key: WHATSAPP_RECIPIENT_NUMBER
+        value: "919323811331"
+      - key: WHATSAPP_CLOUD_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
