@@ -75,7 +75,7 @@ export const ContactSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.6 }}
             className="lg:col-span-5 flex flex-col justify-between"
           >
@@ -133,21 +133,21 @@ export const ContactSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 grid grid-cols-2 sm:flex sm:flex-wrap gap-3">
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="gold-glow-btn inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] text-sm font-semibold transition-colors"
+                className="gold-glow-btn inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 rounded-full bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
               >
-                <MessageCircle className="w-4 h-4 text-[#C49A65]" />
+                <MessageCircle className="w-4 h-4 text-[#C49A65] shrink-0" />
                 <span>WhatsApp Enquiry</span>
               </a>
               <a
                 href={`mailto:${settings.primaryEmail}`}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#C49A65]/45 text-[#211A14] hover:bg-[#C49A65]/15 text-sm font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 rounded-full border border-[#C49A65]/45 text-[#211A14] hover:bg-[#C49A65]/15 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
               >
-                <Mail className="w-4 h-4 text-[#C49A65]" />
+                <Mail className="w-4 h-4 text-[#C49A65] shrink-0" />
                 <span>Email Us</span>
               </a>
             </div>
@@ -157,7 +157,7 @@ export const ContactSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.6, delay: 0.1 }}
             className="lg:col-span-7"
           >

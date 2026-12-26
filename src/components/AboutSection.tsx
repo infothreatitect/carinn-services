@@ -23,7 +23,7 @@ export const AboutSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, x: -24 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.65 }}
             className="lg:col-span-5"
           >
@@ -59,7 +59,7 @@ export const AboutSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, x: 24 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.65 }}
             className="lg:col-span-7"
           >
@@ -90,6 +90,27 @@ export const AboutSection: React.FC = () => {
                 </li>
               ))}
             </ul>
+
+            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-white/85 border border-[#C49A65]/30 p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C49A65] mb-2">
+                  Our Mission
+                </p>
+                <p className="text-sm text-[#211A14] leading-relaxed">
+                  {settings.mission ||
+                    'To support busy professionals and partner businesses with punctual, well-kept vehicles and dependable service that keeps schedules on track.'}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/85 border border-[#C49A65]/30 p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C49A65] mb-2">
+                  Our Vision
+                </p>
+                <p className="text-sm text-[#211A14] leading-relaxed">
+                  {settings.vision ||
+                    'To Become the most trusted and preferred mobility partner, making every journey safer, simple and most convenient to everyone.'}
+                </p>
+              </div>
+            </div>
 
             <div className="mt-8">
               <button

@@ -26,7 +26,7 @@ export const FleetSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.6 }}
           >
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#C49A65] mb-3">
@@ -69,7 +69,7 @@ export const FleetSection: React.FC = () => {
               layout={!prefersReduced}
               initial={prefersReduced ? false : { opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-40px' }}
+              viewport={{ once: true, amount: 'some' }}
               transition={{ duration: 0.5, delay: Math.min(index * 0.06, 0.25) }}
               whileHover={prefersReduced ? undefined : { y: -6 }}
               className="group glass-card-light rounded-3xl overflow-hidden flex flex-col transition-shadow duration-300 hover:shadow-[0_24px_60px_-15px_rgba(33,26,20,0.18)]"

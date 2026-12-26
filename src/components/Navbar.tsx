@@ -37,15 +37,19 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    setTabletMenuOpen(false);
+  }, [currentPage]);
+
   return (
     <header
       className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 ${
         scrolled
-          ? 'bg-[#211A14]/96 backdrop-blur-xl border-b border-[#C49A65]/25 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.28)]'
+          ? 'bg-[#211A14]/95 backdrop-blur-xl border-b border-[#C49A65]/25 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.28)]'
           : 'bg-gradient-to-b from-[#211A14]/75 via-[#211A14]/40 to-transparent py-5'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
         <a
           href={BASE_URL}
           onClick={(e) => {
@@ -93,7 +97,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <a
             href={`tel:+91${settings.phone.replace(/^0/, '')}`}
-            className="gold-glow-btn inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-xs sm:text-sm tracking-wide whitespace-nowrap"
+            className="gold-glow-btn inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-xs sm:text-sm tracking-wide whitespace-nowrap"
           >
             <Phone className="w-3.5 h-3.5" />
             <span>Call Now</span>
@@ -103,7 +107,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={() => setTabletMenuOpen((o) => !o)}
             aria-label="Toggle navigation menu"
-            className="lg:hidden inline-flex items-center justify-center h-10 w-10 rounded-full border border-[#C49A65]/40 bg-[#211A14]/60 text-[#FAF6F0] cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C49A65]/40 bg-[#211A14]/60 text-[#FAF6F0] cursor-pointer shrink-0"
           >
             {tabletMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -117,7 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden overflow-hidden bg-[#211A14]/96 backdrop-blur-xl border-t border-[#C49A65]/25 mt-3"
+            className="lg:hidden overflow-hidden bg-[#211A14]/95 backdrop-blur-xl border-t border-[#C49A65]/25 mt-3"
           >
             <div className="max-w-7xl mx-auto px-5 sm:px-8 py-4 flex flex-col gap-2">
               {NAV_LINKS.map((link) => {

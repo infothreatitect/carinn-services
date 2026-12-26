@@ -89,7 +89,7 @@ const MainRouter: React.FC = () => {
       window.history.pushState({}, '', targetPath);
     }
     setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   if (viewMode === 'admin') {
