@@ -1479,21 +1479,30 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <select
-              value={newEnq.vehicleCategory}
-              onChange={(e) =>
+              value={newEnq.vehicleName}
+              onChange={(e) => {
+                const name = e.target.value;
+                const lower = name.toLowerCase();
+                const cat =
+                  lower.includes('crysta') || lower.includes('innova') || lower.includes('ertiga') || lower.includes('suv')
+                    ? 'Innova Crysta'
+                    : 'Sedan';
                 setNewEnq((p) => ({
                   ...p,
-                  vehicleCategory: e.target.value,
-                  vehicleName:
-                    e.target.value === 'Innova Crysta'
-                      ? 'Toyota Innova Crysta'
-                      : 'Maruti Suzuki Dzire',
-                }))
-              }
+                  vehicleCategory: cat,
+                  vehicleName: name,
+                }));
+              }}
               className="rounded-xl border border-[#E2D6C3] px-3 py-2.5 text-sm bg-white"
             >
-              <option value="Sedan">SEDAN (Excel)</option>
-              <option value="Innova Crysta">INNOVA CRYSTA (Excel)</option>
+              <option value="Sedan">Sedan (Excel Rate)</option>
+              <option value="Maruti Suzuki Dzire">Maruti Suzuki Dzire (Sedan)</option>
+              <option value="Hyundai Verna">Hyundai Verna (Sedan)</option>
+              <option value="Toyota Altis">Toyota Altis (Sedan)</option>
+              <option value="Hyundai Aura">Hyundai Aura (Sedan)</option>
+              <option value="Toyota Innova">Toyota Innova (SUV)</option>
+              <option value="Maruti Ertiga">Maruti Ertiga (SUV)</option>
+              <option value="Toyota Innova Crysta">Toyota Innova Crysta (SUV)</option>
             </select>
             <select
               value={newEnq.serviceType}

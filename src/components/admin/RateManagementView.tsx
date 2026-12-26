@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { EXCEL_CITIES_FALLBACK } from '../../data/excelRates';
 import { CityRateRecord, CityWithRates } from '../../types';
 import { Modal } from '../ui/Modal';
 
@@ -88,8 +89,13 @@ export const RateManagementView: React.FC = () => {
       const catParam = categoryFilter === 'All' ? '' : categoryFilter;
       const list = await api.v2Rates(search, catParam);
       setCities(list);
-    } catch (err) {
-      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Failed to load rates' });
+    } catch {
+      const q = search.trim().toLowerCase();
+      const filtered = EXCEL_CITIES_FALLBACK.filter((c) =>
+        !q || c.cityName.toLowerCase().includes(q)
+      );
+      setCities(filtered);
+      setBanner(null);
     } finally {
       setLoading(false);
     }

@@ -68,11 +68,37 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
 
   // Rate Engine state
   const [selectedCity, setSelectedCity] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<'Sedan' | 'Innova Crysta'>('Sedan');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Sedan');
   const [selectedService, setSelectedService] = useState<'Transfer' | 'Transfer 08/80' | 'Point to Point'>('Transfer 08/80');
   const [extraKm, setExtraKm] = useState(0);
   const [extraHours, setExtraHours] = useState(0);
   const [calcResult, setCalcResult] = useState<RateCalculationResult | null>(null);
+
+  const resolveExcelCategory = (value: string): 'Sedan' | 'Innova Crysta' => {
+    const lower = value.toLowerCase();
+    if (
+      lower.includes('crysta') ||
+      lower.includes('innova') ||
+      lower.includes('ertiga') ||
+      lower.includes('suv')
+    ) {
+      return 'Innova Crysta';
+    }
+    return 'Sedan';
+  };
+
+  const matchCityFromEnquiry = (pickupCity?: string | null, pickupLocation?: string | null) => {
+    if (pickupCity) {
+      const exact = cities.find((c) => c.cityName.toUpperCase() === pickupCity.toUpperCase());
+      if (exact) return exact.id;
+    }
+    if (pickupLocation) {
+      const locUpper = pickupLocation.toUpperCase();
+      const matched = cities.find((c) => locUpper.includes(c.cityName.toUpperCase()));
+      if (matched) return matched.id;
+    }
+    return '';
+  };
 
   // Quotation adjustments
   const [additionalCharges, setAdditionalCharges] = useState(0);
@@ -94,17 +120,12 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       setWorkflowStatus(data.enquiry.status);
       setInternalNotes(data.enquiry.internalNotes || '');
       setFollowUpDate(data.enquiry.followUpDate || '');
-      if (data.enquiry.pickupCity) {
-        const match = cities.find(
-          (c) => c.cityName.toUpperCase() === data.enquiry.pickupCity?.toUpperCase()
-        );
-        if (match) setSelectedCity(match.id);
-      }
-      if (data.enquiry.vehicleCategory === 'Innova Crysta') {
-        setSelectedCategory('Innova Crysta');
-      } else {
-        setSelectedCategory('Sedan');
-      }
+      const matchedCityId = matchCityFromEnquiry(
+        data.enquiry.pickupCity,
+        data.enquiry.pickupLocation
+      );
+      if (matchedCityId) setSelectedCity(matchedCityId);
+      setSelectedCategory(data.enquiry.vehicleName || data.enquiry.vehicleCategory || 'Sedan');
       if (
         data.enquiry.serviceType === 'Transfer' ||
         data.enquiry.serviceType === 'Transfer 08/80' ||
@@ -123,20 +144,14 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
         setWorkflowStatus(fallbackEnquiry.status);
         setInternalNotes(fallbackEnquiry.internalNotes || '');
         setFollowUpDate(fallbackEnquiry.followUpDate || '');
-        if (fallbackEnquiry.pickupCity) {
-          const match = cities.find(
-            (c) => c.cityName.toUpperCase() === fallbackEnquiry.pickupCity?.toUpperCase()
-          );
-          if (match) setSelectedCity(match.id);
-        }
-        if (
-          fallbackEnquiry.vehicleCategory === 'Innova Crysta' ||
-          fallbackEnquiry.vehicleName.toLowerCase().includes('crysta')
-        ) {
-          setSelectedCategory('Innova Crysta');
-        } else {
-          setSelectedCategory('Sedan');
-        }
+        const matchedCityId = matchCityFromEnquiry(
+          fallbackEnquiry.pickupCity,
+          fallbackEnquiry.pickupLocation
+        );
+        if (matchedCityId) setSelectedCity(matchedCityId);
+        setSelectedCategory(
+          fallbackEnquiry.vehicleName || fallbackEnquiry.vehicleCategory || 'Sedan'
+        );
         if (
           fallbackEnquiry.serviceType === 'Transfer' ||
           fallbackEnquiry.serviceType === 'Transfer 08/80' ||
@@ -170,10 +185,11 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       return;
     }
     let cancelled = false;
+    const excelCategory = resolveExcelCategory(selectedCategory);
     api
       .v2CalculateRate({
         cityId: selectedCity,
-        vehicleCategory: selectedCategory,
+        vehicleCategory: excelCategory,
         serviceType: selectedService,
         extraKm,
         extraHours,
@@ -185,7 +201,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
         if (cancelled) return;
         const city = cities.find((c) => c.id === selectedCity);
         const rateRow = city
-          ? selectedCategory === 'Innova Crysta'
+          ? excelCategory === 'Innova Crysta'
             ? city.innovaCrysta
             : city.sedan
           : null;
@@ -203,7 +219,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
           setCalcResult({
             valid: false,
             missingRate: true,
-            error: `${selectedService} rate is not configured for ${city.cityName} (${selectedCategory}) in the Excel sheet.`,
+            error: `${selectedService} rate is not configured for ${city.cityName} (${excelCategory}) in the Excel sheet.`,
           });
           return;
         }
@@ -215,7 +231,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
           valid: true,
           cityId: city.id,
           cityName: city.cityName,
-          vehicleCategory: selectedCategory,
+          vehicleCategory: excelCategory,
           serviceType: selectedService,
           baseRate,
           extraKm,
@@ -276,7 +292,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
     try {
       await api.v2ApplyPricing(enquiry.id, {
         cityId: selectedCity,
-        vehicleCategory: selectedCategory,
+        vehicleCategory: resolveExcelCategory(selectedCategory),
         serviceType: selectedService,
         extraKm,
         extraHours,
@@ -531,11 +547,23 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                 <span className="font-semibold text-slate-600 block mb-1">2. Vehicle Category</span>
                 <select
                   value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value as 'Sedan' | 'Innova Crysta')}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
                 >
-                  <option value="Sedan">Sedan</option>
-                  <option value="Innova Crysta">Innova Crysta</option>
+                  <optgroup label="Excel Rate Categories">
+                    <option value="Sedan">Sedan (Excel Rate)</option>
+                    <option value="Innova Crysta">Innova Crysta (Excel Rate)</option>
+                    <option value="SUV">SUV — Innova / Ertiga (Excel Crysta Rate)</option>
+                  </optgroup>
+                  <optgroup label="All Fleet Models">
+                    <option value="Maruti Suzuki Dzire">Maruti Suzuki Dzire (Sedan)</option>
+                    <option value="Hyundai Verna">Hyundai Verna (Sedan)</option>
+                    <option value="Toyota Altis">Toyota Altis (Sedan)</option>
+                    <option value="Hyundai Aura">Hyundai Aura (Sedan)</option>
+                    <option value="Toyota Innova">Toyota Innova (SUV)</option>
+                    <option value="Maruti Ertiga">Maruti Ertiga (SUV)</option>
+                    <option value="Toyota Innova Crysta">Toyota Innova Crysta (SUV)</option>
+                  </optgroup>
                 </select>
               </label>
 
