@@ -75,7 +75,7 @@ export const ContactSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
+            viewport={{ once: true }}
             transition={{ duration: 0.6 }}
             className="lg:col-span-5 flex flex-col justify-between"
           >
@@ -157,7 +157,7 @@ export const ContactSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
+            viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
             className="lg:col-span-7"
           >

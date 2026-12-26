@@ -23,7 +23,7 @@ export const AboutSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, x: -24 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 'some' }}
+            viewport={{ once: true }}
             transition={{ duration: 0.65 }}
             className="lg:col-span-5"
           >
@@ -59,7 +59,7 @@ export const AboutSection: React.FC = () => {
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, x: 24 }}
             whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 'some' }}
+            viewport={{ once: true }}
             transition={{ duration: 0.65 }}
             className="lg:col-span-7"
           >

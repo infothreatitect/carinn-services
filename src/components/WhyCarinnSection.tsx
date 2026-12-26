@@ -23,7 +23,7 @@ export const WhyCarinnSection: React.FC = () => {
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
+          viewport={{ once: true }}
           transition={{ duration: 0.6 }}
           className="max-w-2xl mb-14"
         >
@@ -44,7 +44,7 @@ export const WhyCarinnSection: React.FC = () => {
               key={feat.title}
               initial={prefersReduced ? false : { opacity: 0, y: 22 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
+              viewport={{ once: true }}
               transition={{ duration: 0.5, delay: idx * 0.08 }}
               className="glass-dark rounded-3xl p-6 flex flex-col gap-4 hover:border-[#C49A65]/55 transition-colors"
             >

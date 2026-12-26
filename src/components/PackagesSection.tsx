@@ -22,7 +22,7 @@ export const PackagesSection: React.FC = () => {
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 'some' }}
+          viewport={{ once: true }}
           transition={{ duration: 0.6 }}
           className="text-center max-w-2xl mx-auto mb-14"
         >
@@ -43,7 +43,7 @@ export const PackagesSection: React.FC = () => {
               key={pkg.id}
               initial={prefersReduced ? false : { opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
+              viewport={{ once: true }}
               transition={{ duration: 0.5, delay: idx * 0.1 }}
               whileHover={prefersReduced ? undefined : { y: -6 }}
               className="glass-card-light rounded-3xl p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden"
