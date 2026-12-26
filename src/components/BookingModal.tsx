@@ -91,9 +91,14 @@ export const BookingModal: React.FC = () => {
       setIsSubmitting(false);
       return;
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeBookingModal();
+    };
+    window.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
   }, [isBookingModalOpen]);

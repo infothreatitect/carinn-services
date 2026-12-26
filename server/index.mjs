@@ -10,6 +10,7 @@ import {
   dispatchContactNotifications,
   getBookingNotificationStatuses,
 } from './notifications.mjs';
+import { createV2Router, ensureCustomerForBooking } from './v2-routes.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.resolve(__dirname, '../.env');
@@ -72,7 +73,7 @@ app.use(
     return callback(new Error('Origin not allowed by CORS'));
   })
 );
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '2mb' }));
 
 const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
@@ -544,12 +545,19 @@ app.post('/api/bookings', bookingRateLimiter, asyncHandler(async (req, res) => {
 
   const id = generateEnquiryId('CRN');
   const createdAt = new Date().toISOString();
+  const customer = await ensureCustomerForBooking({
+    name: customerName,
+    mobile: customerMobile,
+    email: customerEmail,
+  });
+  const pickupCity = typeof body.pickupCity === 'string' ? body.pickupCity.trim() : '';
   await dbRun(
     `INSERT INTO bookings (
       id, createdAt, status, pickupLocation, dropLocation, pickupDate, pickupTime,
       journeyType, vehicleId, vehicleName, packageId, packageTitle,
-      customerName, customerMobile, customerEmail, specialRequirements
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      customerName, customerMobile, customerEmail, specialRequirements,
+      pickupCity, customerId
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       createdAt,
@@ -567,7 +575,14 @@ app.post('/api/bookings', bookingRateLimiter, asyncHandler(async (req, res) => {
       customerMobile,
       customerEmail,
       specialRequirements,
+      pickupCity,
+      customer?.id || null,
     ]
+  );
+  await dbRun(
+    `INSERT INTO enquiry_status_history (bookingId, previousStatus, newStatus, remarks, changedBy, changedAt)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, null, 'New', 'Submitted via website', 'customer', createdAt]
   );
   const created = await dbGet('SELECT * FROM bookings WHERE id = ?', [id]);
   const settings = await getSiteSettings();
@@ -818,6 +833,8 @@ app.put('/api/settings', requireAdmin, asyncHandler(async (req, res) => {
     'primaryEmail',
     'secondaryEmail',
     'coverage',
+    'mission',
+    'vision',
   ];
   const next = { ...existing };
   for (const key of allowedKeys) {
@@ -832,6 +849,8 @@ app.put('/api/settings', requireAdmin, asyncHandler(async (req, res) => {
   logSecurityEvent('ADMIN_SETTINGS_UPDATED', { username: req.admin.username });
   res.json(next);
 }));
+
+app.use('/api/admin/v2', createV2Router(requireAdmin, asyncHandler));
 
 app.use((err, _req, res, _next) => {
   console.error(err);

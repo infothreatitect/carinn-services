@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Briefcase, CheckCircle2, Phone, Users, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -11,6 +11,20 @@ export const VehicleDetailsModal: React.FC = () => {
     settings,
   } = useApp();
 
+  useEffect(() => {
+    if (!selectedVehicleForDetails) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedVehicleForDetails(null);
+    };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [selectedVehicleForDetails, setSelectedVehicleForDetails]);
+
   return (
     <AnimatePresence>
       {selectedVehicleForDetails && (
@@ -18,7 +32,7 @@ export const VehicleDetailsModal: React.FC = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-[#211A14]/70 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[80] bg-[#211A14]/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => setSelectedVehicleForDetails(null)}
         >
           <motion.div
@@ -30,9 +44,9 @@ export const VehicleDetailsModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             transition={{ duration: 0.28 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl bg-[#FAF6F0] border border-[#C49A65]/35 shadow-2xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-[#FAF6F0] border border-[#C49A65]/35 shadow-2xl overflow-hidden"
           >
-            <div className="relative aspect-[16/9] bg-[#211A14]">
+            <div className="relative aspect-[16/9] shrink-0 bg-[#211A14]">
               <img
                 src={selectedVehicleForDetails.image}
                 alt={selectedVehicleForDetails.name}
@@ -59,7 +73,7 @@ export const VehicleDetailsModal: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-6 sm:p-8">
+            <div className="p-6 sm:p-8 overflow-y-auto overscroll-contain">
               <p className="text-[#493323] text-sm sm:text-base leading-relaxed">
                 {selectedVehicleForDetails.summary}
               </p>

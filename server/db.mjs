@@ -163,12 +163,192 @@ export function initDatabase() {
         windowExpiry INTEGER NOT NULL,
         updatedAt TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS customers (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        mobile TEXT NOT NULL,
+        normalizedMobile TEXT UNIQUE NOT NULL,
+        email TEXT,
+        notes TEXT,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS cities (
+        id TEXT PRIMARY KEY,
+        cityName TEXT NOT NULL,
+        normalizedName TEXT UNIQUE NOT NULL,
+        state TEXT,
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS vehicle_categories (
+        id TEXT PRIMARY KEY,
+        name TEXT UNIQUE NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS city_vehicle_rates (
+        id TEXT PRIMARY KEY,
+        cityId TEXT NOT NULL,
+        vehicleCategoryId TEXT NOT NULL,
+        transferRate REAL,
+        package0880Rate REAL,
+        pointToPointRate REAL,
+        extraKmRate REAL,
+        extraHourRate REAL,
+        sourceVersion TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        FOREIGN KEY (cityId) REFERENCES cities(id),
+        FOREIGN KEY (vehicleCategoryId) REFERENCES vehicle_categories(id),
+        UNIQUE(cityId, vehicleCategoryId)
+      );
+
+      CREATE TABLE IF NOT EXISTS rate_import_history (
+        id TEXT PRIMARY KEY,
+        filename TEXT NOT NULL,
+        sourceVersion TEXT NOT NULL,
+        importedAt TEXT NOT NULL,
+        importedBy TEXT NOT NULL,
+        totalCities INTEGER NOT NULL,
+        successfulRecords INTEGER NOT NULL,
+        failedRecords INTEGER NOT NULL,
+        missingCells INTEGER NOT NULL,
+        zeroCells INTEGER NOT NULL,
+        importStatus TEXT NOT NULL,
+        reportJson TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS rate_override_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rateId TEXT NOT NULL,
+        cityName TEXT NOT NULL,
+        vehicleCategory TEXT NOT NULL,
+        fieldName TEXT NOT NULL,
+        originalRate REAL,
+        overriddenRate REAL,
+        reason TEXT NOT NULL,
+        adminUsername TEXT NOT NULL,
+        modifiedAt TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS enquiry_status_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bookingId TEXT NOT NULL,
+        previousStatus TEXT,
+        newStatus TEXT NOT NULL,
+        remarks TEXT,
+        followUpDate TEXT,
+        changedBy TEXT NOT NULL,
+        changedAt TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS quotations (
+        id TEXT PRIMARY KEY,
+        quotationNumber TEXT UNIQUE NOT NULL,
+        bookingId TEXT NOT NULL,
+        customerId TEXT,
+        customerName TEXT NOT NULL,
+        customerMobile TEXT NOT NULL,
+        customerEmail TEXT,
+        pickupCity TEXT,
+        pickupLocation TEXT,
+        dropLocation TEXT,
+        journeyDate TEXT,
+        vehicleCategory TEXT NOT NULL,
+        serviceType TEXT NOT NULL,
+        baseRate REAL NOT NULL,
+        extraKm REAL NOT NULL DEFAULT 0,
+        extraKmRate REAL NOT NULL DEFAULT 0,
+        extraHours REAL NOT NULL DEFAULT 0,
+        extraHourRate REAL NOT NULL DEFAULT 0,
+        additionalCharges REAL NOT NULL DEFAULT 0,
+        discount REAL NOT NULL DEFAULT 0,
+        finalAmount REAL NOT NULL,
+        terms TEXT,
+        validityDate TEXT,
+        status TEXT NOT NULL DEFAULT 'Draft',
+        createdBy TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        sentAt TEXT,
+        approvedAt TEXT,
+        rejectedAt TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS confirmed_bookings (
+        id TEXT PRIMARY KEY,
+        bookingCode TEXT UNIQUE NOT NULL,
+        enquiryId TEXT UNIQUE NOT NULL,
+        quotationId TEXT,
+        customerId TEXT,
+        customerName TEXT NOT NULL,
+        customerMobile TEXT NOT NULL,
+        customerEmail TEXT,
+        pickupCity TEXT,
+        pickupLocation TEXT NOT NULL,
+        dropLocation TEXT NOT NULL,
+        pickupDate TEXT NOT NULL,
+        pickupTime TEXT NOT NULL,
+        journeyType TEXT NOT NULL,
+        vehicleId TEXT,
+        vehicleName TEXT NOT NULL,
+        vehicleCategory TEXT NOT NULL,
+        serviceType TEXT NOT NULL,
+        finalAmount REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Confirmed',
+        confirmedBy TEXT NOT NULL,
+        confirmedAt TEXT NOT NULL,
+        cancelledAt TEXT,
+        cancellationReason TEXT
+      );
     `);
 
     try {
       await db.execute('ALTER TABLE admin_sessions ADD COLUMN expiresAt TEXT');
     } catch {
       // Column already exists
+    }
+
+    const bookingColumns = [
+      'pickupCity TEXT',
+      'serviceType TEXT',
+      'vehicleCategory TEXT',
+      'baseRate REAL',
+      'extraKm REAL DEFAULT 0',
+      'extraKmRate REAL',
+      'extraHours REAL DEFAULT 0',
+      'extraHourRate REAL',
+      'estimatedAmount REAL',
+      'finalQuotation REAL',
+      'isGenuine INTEGER NOT NULL DEFAULT 0',
+      'markedGenuineBy TEXT',
+      'markedGenuineAt TEXT',
+      'internalNotes TEXT',
+      'followUpDate TEXT',
+      'quotationId TEXT',
+      'confirmedBookingId TEXT',
+      'customerId TEXT',
+    ];
+    for (const colDef of bookingColumns) {
+      try {
+        await db.execute(`ALTER TABLE bookings ADD COLUMN ${colDef}`);
+      } catch {
+        // Column already exists
+      }
+    }
+
+    const categorySeed = [
+      ['sedan', 'Sedan'],
+      ['innova-crysta', 'Innova Crysta'],
+    ];
+    for (const [id, name] of categorySeed) {
+      await dbRun(
+        'INSERT OR IGNORE INTO vehicle_categories (id, name) VALUES (?, ?)',
+        [id, name]
+      );
     }
 
     const vehicleCountRow = await dbGet('SELECT COUNT(*) AS cnt FROM vehicles');
@@ -217,6 +397,10 @@ export function initDatabase() {
         primaryEmail: 'carinnservices@gmail.com',
         secondaryEmail: 'jmpsvoice@gmail.com',
         coverage: 'PAN India',
+        mission:
+          'To support busy professionals and partner businesses with punctual, well-kept vehicles and dependable service that keeps schedules on track.',
+        vision:
+          'To Become the most trusted and preferred mobility partner, making every journey safer, simple and most convenient to everyone.',
       };
       await dbRun('INSERT INTO settings (key, value) VALUES (?, ?)', [
         'site',

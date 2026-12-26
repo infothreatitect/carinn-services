@@ -14,6 +14,10 @@ export const INITIAL_SETTINGS: WebsiteSettings = {
   primaryEmail: 'carinnservices@gmail.com',
   secondaryEmail: 'jmpsvoice@gmail.com',
   coverage: 'PAN India',
+  mission:
+    'To support busy professionals and partner businesses with punctual, well-kept vehicles and dependable service that keeps schedules on track.',
+  vision:
+    'To Become the most trusted and preferred mobility partner, making every journey safer, simple and most convenient to everyone.',
 };
 
 export const INITIAL_VEHICLES: Vehicle[] = [

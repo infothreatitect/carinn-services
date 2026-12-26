@@ -76,6 +76,150 @@ export interface WebsiteSettings {
   primaryEmail: string;
   secondaryEmail: string;
   coverage: string;
+  mission?: string;
+  vision?: string;
+}
+
+export type WorkflowStatus =
+  | 'New'
+  | 'Contacted'
+  | 'Genuine'
+  | 'Quotation Pending'
+  | 'Quotation Sent'
+  | 'Negotiation'
+  | 'Approved'
+  | 'Confirmed'
+  | 'Rejected'
+  | 'Cancelled';
+
+export interface EnquiryV2 extends Omit<BookingEnquiry, 'status'> {
+  status: WorkflowStatus;
+  pickupCity?: string;
+  serviceType?: string;
+  vehicleCategory?: string;
+  baseRate?: number | null;
+  extraKm?: number | null;
+  extraKmRate?: number | null;
+  extraHours?: number | null;
+  extraHourRate?: number | null;
+  estimatedAmount?: number | null;
+  finalQuotation?: number | null;
+  isGenuine?: number | boolean;
+  markedGenuineBy?: string | null;
+  markedGenuineAt?: string | null;
+  internalNotes?: string | null;
+  followUpDate?: string | null;
+  quotationId?: string | null;
+  confirmedBookingId?: string | null;
+  customerId?: string | null;
+}
+
+export interface CityRateRecord {
+  id: string;
+  cityId: string;
+  vehicleCategoryId: string;
+  transferRate: number | null;
+  package0880Rate: number | null;
+  pointToPointRate: number | null;
+  extraKmRate: number | null;
+  extraHourRate: number | null;
+  sourceVersion: string;
+  updatedAt: string;
+}
+
+export interface CityWithRates {
+  id: string;
+  cityName: string;
+  normalizedName: string;
+  state: string;
+  active: boolean;
+  sedan: CityRateRecord | null;
+  innovaCrysta: CityRateRecord | null;
+}
+
+export interface RateCalculationResult {
+  valid: boolean;
+  error?: string;
+  missingRate?: boolean;
+  requiresVerification?: boolean;
+  cityId?: string;
+  cityName?: string;
+  vehicleCategory?: string;
+  serviceType?: string;
+  baseRate?: number;
+  extraKm?: number;
+  extraKmRate?: number | null;
+  extraKmTotal?: number;
+  extraHours?: number;
+  extraHourRate?: number | null;
+  extraHoursTotal?: number;
+  estimatedTotal?: number;
+  sourceVersion?: string;
+}
+
+export interface QuotationRecord {
+  id: string;
+  quotationNumber: string;
+  bookingId: string;
+  customerName: string;
+  customerMobile: string;
+  customerEmail: string;
+  pickupCity: string;
+  pickupLocation: string;
+  dropLocation: string;
+  journeyDate: string;
+  vehicleCategory: string;
+  serviceType: string;
+  baseRate: number;
+  extraKm: number;
+  extraKmRate: number;
+  extraHours: number;
+  extraHourRate: number;
+  additionalCharges: number;
+  discount: number;
+  finalAmount: number;
+  terms: string;
+  validityDate: string;
+  status: 'Draft' | 'Sent' | 'Approved' | 'Rejected';
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface ConfirmedBookingRecord {
+  id: string;
+  bookingCode: string;
+  enquiryId: string;
+  quotationId: string | null;
+  customerId: string | null;
+  customerName: string;
+  customerMobile: string;
+  customerEmail: string;
+  pickupCity: string;
+  pickupLocation: string;
+  dropLocation: string;
+  pickupDate: string;
+  pickupTime: string;
+  journeyType: string;
+  vehicleName: string;
+  vehicleCategory: string;
+  serviceType: string;
+  finalAmount: number;
+  status: 'Confirmed' | 'Cancelled';
+  confirmedBy: string;
+  confirmedAt: string;
+  cancellationReason?: string | null;
+}
+
+export interface CustomerRecord {
+  id: string;
+  name: string;
+  mobile: string;
+  normalizedMobile: string;
+  email: string;
+  notes: string;
+  totalEnquiries: number;
+  confirmedBookings: number;
+  lastTravelDate: string | null;
 }
 
 export interface BookingDraft {

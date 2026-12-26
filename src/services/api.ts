@@ -1,9 +1,15 @@
 import {
   BookingDraft,
   BookingEnquiry,
+  CityWithRates,
+  ConfirmedBookingRecord,
   ContactEnquiry,
+  CustomerRecord,
   DutyPackage,
   EnquiryStatus,
+  EnquiryV2,
+  QuotationRecord,
+  RateCalculationResult,
   Vehicle,
   WebsiteSettings,
 } from '../types';
@@ -121,5 +127,236 @@ export const api = {
     request<WebsiteSettings>('/api/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
+    }),
+
+  // --- ADMIN V2 APIS ---
+  v2Dashboard: (from = '', to = '') => {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const qs = params.toString();
+    return request<{
+      stats: {
+        totalEnquiries: number;
+        newEnquiries: number;
+        genuineEnquiries: number;
+        quotationsSent: number;
+        confirmedBookings: number;
+        cancelledBookings: number;
+        totalCustomers: number;
+        availableVehicles: number;
+        conversionRate: number;
+      };
+      recentEnquiries: EnquiryV2[];
+      recentBookings: ConfirmedBookingRecord[];
+    }>(`/api/admin/v2/dashboard${qs ? `?${qs}` : ''}`);
+  },
+
+  v2Reports: () =>
+    request<{
+      totalEnquiries: number;
+      totalConfirmed: number;
+      activeCitiesCount: number;
+      byStatus: Record<string, number>;
+      byCity: Record<string, number>;
+      byVehicle: Record<string, number>;
+    }>('/api/admin/v2/reports'),
+
+  v2Enquiries: (paramsObj: Record<string, string | number | boolean> = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(paramsObj).forEach(([k, v]) => {
+      if (v !== '' && v !== undefined && v !== null) params.set(k, String(v));
+    });
+    return request<{ items: EnquiryV2[]; total: number; page: number; limit: number }>(
+      `/api/admin/v2/enquiries?${params.toString()}`
+    );
+  },
+
+  v2EnquiryDetail: (id: string) =>
+    request<{
+      enquiry: EnquiryV2;
+      statusHistory: Array<{
+        id: number;
+        previousStatus: string | null;
+        newStatus: string;
+        remarks: string | null;
+        followUpDate: string | null;
+        changedBy: string;
+        changedAt: string;
+      }>;
+      quotations: QuotationRecord[];
+      confirmedBooking: ConfirmedBookingRecord | null;
+    }>(`/api/admin/v2/enquiries/${id}`),
+
+  v2CreateEnquiry: (payload: Record<string, unknown>) =>
+    request<EnquiryV2>('/api/admin/v2/enquiries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  v2MarkGenuine: (id: string, remarks: string, followUpDate = '') =>
+    request<EnquiryV2>(`/api/admin/v2/enquiries/${id}/genuine`, {
+      method: 'POST',
+      body: JSON.stringify({ remarks, followUpDate }),
+    }),
+
+  v2UpdateWorkflow: (
+    id: string,
+    payload: { status?: string; remarks?: string; followUpDate?: string; internalNotes?: string }
+  ) =>
+    request<EnquiryV2>(`/api/admin/v2/enquiries/${id}/workflow`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  v2ApplyPricing: (
+    id: string,
+    payload: {
+      cityId: string;
+      vehicleCategory: string;
+      serviceType: string;
+      extraKm: number;
+      extraHours: number;
+    }
+  ) =>
+    request<{ enquiry: EnquiryV2; calculation: RateCalculationResult }>(
+      `/api/admin/v2/enquiries/${id}/pricing`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+
+  v2ConvertToBooking: (id: string) =>
+    request<ConfirmedBookingRecord>(`/api/admin/v2/enquiries/${id}/convert`, {
+      method: 'POST',
+    }),
+
+  v2ConfirmedBookings: () => request<ConfirmedBookingRecord[]>('/api/admin/v2/confirmed-bookings'),
+
+  v2CancelConfirmedBooking: (id: string, reason: string) =>
+    request<ConfirmedBookingRecord>(`/api/admin/v2/confirmed-bookings/${id}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    }),
+
+  // Rate Management
+  v2Rates: (search = '', category = '') => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (category) params.set('category', category);
+    return request<CityWithRates[]>(`/api/admin/v2/rates?${params.toString()}`);
+  },
+
+  v2AddCity: (cityName: string, state = '') =>
+    request<{ id: string; cityName: string }>('/api/admin/v2/cities', {
+      method: 'POST',
+      body: JSON.stringify({ cityName, state }),
+    }),
+
+  v2ToggleCity: (id: string, active: boolean) =>
+    request<{ id: string; active: boolean }>(`/api/admin/v2/cities/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active }),
+    }),
+
+  v2CalculateRate: (payload: {
+    cityId: string;
+    vehicleCategory: string;
+    serviceType: string;
+    extraKm: number;
+    extraHours: number;
+  }) =>
+    request<RateCalculationResult>('/api/admin/v2/rates/calculate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  v2OverrideRate: (
+    rateId: string,
+    payload: {
+      transferRate: number | null;
+      package0880Rate: number | null;
+      pointToPointRate: number | null;
+      extraKmRate: number | null;
+      extraHourRate: number | null;
+      reason: string;
+    }
+  ) =>
+    request(`/api/admin/v2/rates/${encodeURIComponent(rateId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  v2PreviewExcelImport: (base64: string, filename: string) =>
+    request<{
+      filename: string;
+      summary: { totalCities: number; missingCells: number; zeroCells: number; duplicateCities: unknown[] };
+      previewRows: Array<{
+        cityName: string;
+        isNewCity: boolean;
+        sedan: Record<string, number | null>;
+        innovaCrysta: Record<string, number | null>;
+        previous: { sedan: Record<string, number | null> | null; innovaCrysta: Record<string, number | null> | null };
+      }>;
+    }>('/api/admin/v2/rates/import/preview', {
+      method: 'POST',
+      body: JSON.stringify({ base64, filename }),
+    }),
+
+  v2ConfirmExcelImport: (base64: string, filename: string, sourceVersion?: string) =>
+    request<{ totalCities: number; successfulRecords: number; version: string }>(
+      '/api/admin/v2/rates/import/confirm',
+      {
+        method: 'POST',
+        body: JSON.stringify({ base64, filename, sourceVersion }),
+      }
+    ),
+
+  v2RateHistory: () =>
+    request<{
+      imports: Array<{
+        id: string;
+        filename: string;
+        sourceVersion: string;
+        importedAt: string;
+        importedBy: string;
+        totalCities: number;
+        successfulRecords: number;
+        missingCells: number;
+        zeroCells: number;
+        importStatus: string;
+      }>;
+      overrides: Array<{
+        id: number;
+        cityName: string;
+        vehicleCategory: string;
+        fieldName: string;
+        originalRate: number | null;
+        overriddenRate: number | null;
+        reason: string;
+        adminUsername: string;
+        modifiedAt: string;
+      }>;
+    }>('/api/admin/v2/rates/history'),
+
+  // Quotations
+  v2Quotations: () => request<QuotationRecord[]>('/api/admin/v2/quotations'),
+
+  v2CreateQuotation: (payload: Record<string, unknown>) =>
+    request<QuotationRecord>('/api/admin/v2/quotations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  v2UpdateQuotationStatus: (id: string, status: 'Draft' | 'Sent' | 'Approved' | 'Rejected') =>
+    request<QuotationRecord>(`/api/admin/v2/quotations/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  // Customers
+  v2Customers: () => request<CustomerRecord[]>('/api/admin/v2/customers'),
+  v2UpdateCustomer: (id: string, payload: { name?: string; email?: string; notes?: string }) =>
+    request<CustomerRecord>(`/api/admin/v2/customers/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     }),
 };
