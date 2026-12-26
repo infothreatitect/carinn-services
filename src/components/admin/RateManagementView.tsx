@@ -110,7 +110,7 @@ export const RateManagementView: React.FC = () => {
         </span>
       );
     }
-    return <span className="font-semibold text-[#0B0D10]">₹{Number(val).toLocaleString('en-IN')}</span>;
+    return <span className="font-semibold text-[#211A14]">₹{Number(val).toLocaleString('en-IN')}</span>;
   };
 
   const openEditRate = (city: CityWithRates, category: 'Sedan' | 'Innova Crysta', rec: CityRateRecord | null) => {
@@ -169,7 +169,7 @@ export const RateManagementView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display font-bold text-2xl text-[#0B0D10]">
+          <h1 className="font-display font-bold text-2xl text-[#211A14]">
             Rate Engine & City Pricing
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -185,14 +185,14 @@ export const RateManagementView: React.FC = () => {
               setHistoryData(data);
               setHistoryOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white text-xs font-semibold text-[#0B0D10] hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2D6C3] bg-white text-xs font-semibold text-[#211A14] hover:bg-slate-50 cursor-pointer"
           >
             <History className="w-3.5 h-3.5" />
             <span>Version & Audit History</span>
           </button>
 
-          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white text-xs font-semibold text-[#0B0D10] hover:bg-slate-50 cursor-pointer">
-            <Upload className="w-3.5 h-3.5 text-[#FF5A1F]" />
+          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2D6C3] bg-white text-xs font-semibold text-[#211A14] hover:bg-slate-50 cursor-pointer">
+            <Upload className="w-3.5 h-3.5 text-[#C49A65]" />
             <span>Import Excel</span>
             <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleExcelSelect} />
           </label>
@@ -200,9 +200,9 @@ export const RateManagementView: React.FC = () => {
           <button
             type="button"
             onClick={() => setAddCityOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B0D10] text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#211A14] text-white text-xs font-semibold cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 text-[#FF5A1F]" />
+            <Plus className="w-3.5 h-3.5 text-[#C49A65]" />
             <span>Add City</span>
           </button>
         </div>
@@ -230,17 +230,17 @@ export const RateManagementView: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search city or state..."
-            className="w-full rounded-xl bg-white border border-[#E5E7EB] pl-10 pr-4 py-2.5 text-sm"
+            className="w-full rounded-xl bg-white border border-[#E2D6C3] pl-10 pr-4 py-2.5 text-sm"
           />
         </div>
-        <div className="inline-flex p-1 rounded-xl bg-white border border-[#E5E7EB] self-start">
+        <div className="inline-flex p-1 rounded-xl bg-white border border-[#E2D6C3] self-start">
           {(['All', 'Sedan', 'Innova Crysta'] as const).map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                categoryFilter === cat ? 'bg-[#0B0D10] text-white' : 'text-slate-600'
+                categoryFilter === cat ? 'bg-[#211A14] text-white' : 'text-slate-600'
               }`}
             >
               {cat}
@@ -250,10 +250,10 @@ export const RateManagementView: React.FC = () => {
       </div>
 
       {/* Rates Table */}
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-sm">
+      <div className="bg-white rounded-2xl border border-[#E2D6C3] overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8F9FA] border-b border-[#E5E7EB] text-slate-500 uppercase tracking-wider text-[10px]">
+            <thead className="bg-[#FAF6F0] border-b border-[#E2D6C3] text-slate-500 uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="px-4 py-3">City</th>
                 <th className="px-4 py-3">Category</th>
@@ -265,7 +265,7 @@ export const RateManagementView: React.FC = () => {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB]">
+            <tbody className="divide-y divide-[#E2D6C3]">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
@@ -285,7 +285,7 @@ export const RateManagementView: React.FC = () => {
                     const r = city.sedan;
                     rows.push(
                       <tr key={`${city.id}-sedan`} className={!city.active ? 'opacity-50 bg-slate-50' : ''}>
-                        <td className="px-4 py-3 font-bold text-[#0B0D10]">
+                        <td className="px-4 py-3 font-bold text-[#211A14]">
                           <div className="flex items-center gap-2">
                             <span>{city.cityName}</span>
                             <button
@@ -312,7 +312,7 @@ export const RateManagementView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditRate(city, 'Sedan', r)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5E7EB] hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2D6C3] hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" /> Edit
                           </button>
@@ -337,7 +337,7 @@ export const RateManagementView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditRate(city, 'Innova Crysta', r)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5E7EB] hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2D6C3] hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" /> Edit
                           </button>
@@ -379,7 +379,7 @@ export const RateManagementView: React.FC = () => {
               value={newCityName}
               onChange={(e) => setNewCityName(e.target.value)}
               placeholder="e.g., JAIPUR"
-              className="w-full rounded-xl border border-[#E5E7EB] px-3.5 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E2D6C3] px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block text-xs">
@@ -389,12 +389,12 @@ export const RateManagementView: React.FC = () => {
               value={newCityState}
               onChange={(e) => setNewCityState(e.target.value)}
               placeholder="e.g., Rajasthan"
-              className="w-full rounded-xl border border-[#E5E7EB] px-3.5 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E2D6C3] px-3.5 py-2.5 text-sm"
             />
           </label>
           <button
             type="submit"
-            className="w-full py-2.5 rounded-xl bg-[#0B0D10] text-white text-sm font-semibold cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-[#211A14] text-white text-sm font-semibold cursor-pointer"
           >
             Save City
           </button>
@@ -446,7 +446,7 @@ export const RateManagementView: React.FC = () => {
                     value={editingRate[field]}
                     onChange={(e) => setEditingRate({ ...editingRate, [field]: e.target.value })}
                     placeholder="Blank = Unavailable"
-                    className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 text-sm"
                   />
                 </label>
               ))}
@@ -460,12 +460,12 @@ export const RateManagementView: React.FC = () => {
                 value={editingRate.reason}
                 onChange={(e) => setEditingRate({ ...editingRate, reason: e.target.value })}
                 placeholder="Reason for manual rate change"
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 text-sm"
               />
             </label>
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#FF5A1F] text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] text-sm font-semibold cursor-pointer"
             >
               Confirm Rate Override
             </button>
@@ -484,7 +484,7 @@ export const RateManagementView: React.FC = () => {
             <button
               type="button"
               onClick={() => setExcelPreview(null)}
-              className="px-4 py-2 rounded-xl border border-[#E5E7EB] text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-[#E2D6C3] text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
@@ -501,11 +501,11 @@ export const RateManagementView: React.FC = () => {
         {excelPreview && (
           <div className="space-y-4 text-xs">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
+              <div className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3]">
                 <span className="text-slate-500 block">Total Cities</span>
                 <strong className="text-lg">{excelPreview.summary.totalCities}</strong>
               </div>
-              <div className="p-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
+              <div className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3]">
                 <span className="text-slate-500 block">Missing Cells</span>
                 <strong className="text-lg">{excelPreview.summary.missingCells}</strong>
               </div>
@@ -513,15 +513,15 @@ export const RateManagementView: React.FC = () => {
                 <span className="text-amber-700 block">Zero Cells (Verify)</span>
                 <strong className="text-lg text-amber-800">{excelPreview.summary.zeroCells}</strong>
               </div>
-              <div className="p-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB]">
+              <div className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3]">
                 <span className="text-slate-500 block">Duplicates</span>
                 <strong className="text-lg">{excelPreview.summary.duplicateCities.length}</strong>
               </div>
             </div>
 
-            <div className="max-h-80 overflow-y-auto border border-[#E5E7EB] rounded-xl">
+            <div className="max-h-80 overflow-y-auto border border-[#E2D6C3] rounded-xl">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8F9FA] sticky top-0 border-b border-[#E5E7EB]">
+                <thead className="bg-[#FAF6F0] sticky top-0 border-b border-[#E2D6C3]">
                   <tr>
                     <th className="px-3 py-2">City</th>
                     <th className="px-3 py-2">Status</th>
@@ -529,7 +529,7 @@ export const RateManagementView: React.FC = () => {
                     <th className="px-3 py-2">Crysta 08/80 (Old → New)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-[#E2D6C3]">
                   {excelPreview.previewRows.map((row) => (
                     <tr key={row.cityName}>
                       <td className="px-3 py-2 font-bold">{row.cityName}</td>
@@ -572,7 +572,7 @@ export const RateManagementView: React.FC = () => {
               <h4 className="font-bold text-sm mb-2">Excel Imports</h4>
               <div className="space-y-2">
                 {historyData.imports.map((imp) => (
-                  <div key={imp.id} className="p-3 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] flex justify-between gap-4">
+                  <div key={imp.id} className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3] flex justify-between gap-4">
                     <div>
                       <strong>{imp.filename}</strong> ({imp.sourceVersion}) — {imp.totalCities} cities, {imp.successfulRecords} records
                     </div>
@@ -591,7 +591,7 @@ export const RateManagementView: React.FC = () => {
               ) : (
                 <div className="space-y-2">
                   {historyData.overrides.map((ov) => (
-                    <div key={ov.id} className="p-3 rounded-xl bg-white border border-[#E5E7EB] flex justify-between gap-4">
+                    <div key={ov.id} className="p-3 rounded-xl bg-white border border-[#E2D6C3] flex justify-between gap-4">
                       <div>
                         <strong>{ov.cityName}</strong> ({ov.vehicleCategory}) · {ov.fieldName}: {ov.originalRate ?? 'Unavailable'} → {ov.overriddenRate ?? 'Unavailable'}
                         <p className="text-slate-500 mt-0.5">Reason: {ov.reason}</p>

@@ -33,16 +33,16 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display font-bold text-2xl text-[#0B0D10]">Quotations</h1>
+        <h1 className="font-display font-bold text-2xl text-[#211A14]">Quotations</h1>
         <p className="text-xs text-slate-500 mt-1">
           Quotations generated from Genuine Enquiries. Download branded PDFs or update approval status.
         </p>
       </div>
 
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-sm">
+      <div className="bg-white rounded-2xl border border-[#E2D6C3] overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8F9FA] border-b border-[#E5E7EB] text-slate-500 uppercase tracking-wider text-[10px]">
+            <thead className="bg-[#FAF6F0] border-b border-[#E2D6C3] text-slate-500 uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="px-4 py-3">Quotation #</th>
                 <th className="px-4 py-3">Enquiry ID</th>
@@ -53,7 +53,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB]">
+            <tbody className="divide-y divide-[#E2D6C3]">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
@@ -69,10 +69,10 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
               ) : (
                 quotations.map((q) => (
                   <tr key={q.id}>
-                    <td className="px-4 py-3 font-bold text-[#0B0D10]">{q.quotationNumber}</td>
+                    <td className="px-4 py-3 font-bold text-[#211A14]">{q.quotationNumber}</td>
                     <td className="px-4 py-3 text-slate-600">{q.bookingId}</td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0B0D10]">{q.customerName}</p>
+                      <p className="font-semibold text-[#211A14]">{q.customerName}</p>
                       <p className="text-slate-500">{q.customerMobile}</p>
                     </td>
                     <td className="px-4 py-3">
@@ -94,7 +94,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
                         <button
                           type="button"
                           onClick={() => setPreview(q)}
-                          className="p-1.5 rounded-lg border border-[#E5E7EB] hover:bg-slate-50 cursor-pointer"
+                          className="p-1.5 rounded-lg border border-[#E2D6C3] hover:bg-slate-50 cursor-pointer"
                           title="Preview"
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -102,10 +102,10 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
                         <button
                           type="button"
                           onClick={() => downloadQuotationPdf(q, settings)}
-                          className="p-1.5 rounded-lg border border-[#E5E7EB] hover:bg-slate-50 cursor-pointer"
+                          className="p-1.5 rounded-lg border border-[#E2D6C3] hover:bg-slate-50 cursor-pointer"
                           title="Download PDF"
                         >
-                          <Download className="w-3.5 h-3.5 text-[#FF5A1F]" />
+                          <Download className="w-3.5 h-3.5 text-[#C49A65]" />
                         </button>
                       </div>
                     </td>
@@ -137,7 +137,7 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
                     await load();
                     onRefreshDashboard?.();
                   }}
-                  className="px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-[#E2D6C3] bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold cursor-pointer"
                 >
                   Mark {st}
                 </button>
@@ -145,14 +145,14 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E2D6C3] bg-white text-xs font-semibold cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" /> Print
               </button>
               <button
                 type="button"
                 onClick={() => downloadQuotationPdf(preview, settings)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF5A1F] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] text-xs font-semibold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" /> Download PDF
               </button>
@@ -162,10 +162,10 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
       >
         {preview && (
           <div className="space-y-5 text-xs">
-            <div className="p-5 rounded-2xl bg-[#0B0D10] text-white flex flex-wrap items-center justify-between gap-4">
+            <div className="p-5 rounded-2xl bg-[#211A14] text-white flex flex-wrap items-center justify-between gap-4">
               <BrandLogo variant="dark" size="md" showWordmark />
               <div className="text-right">
-                <p className="text-[11px] uppercase tracking-widest text-[#FF5A1F] font-bold">
+                <p className="text-[11px] uppercase tracking-widest text-[#C49A65] font-bold">
                   Quotation
                 </p>
                 <p className="text-lg font-bold">{preview.quotationNumber}</p>
@@ -174,13 +174,13 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] space-y-1">
+              <div className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3] space-y-1">
                 <p className="font-bold text-slate-400 uppercase text-[10px]">Billed To</p>
-                <p className="font-bold text-sm text-[#0B0D10]">{preview.customerName}</p>
+                <p className="font-bold text-sm text-[#211A14]">{preview.customerName}</p>
                 <p>{preview.customerMobile}</p>
                 <p className="text-slate-500">{preview.customerEmail || 'N/A'}</p>
               </div>
-              <div className="p-4 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] space-y-1">
+              <div className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3] space-y-1">
                 <p className="font-bold text-slate-400 uppercase text-[10px]">Journey</p>
                 <p className="font-semibold">
                   {preview.pickupCity} — {preview.vehicleCategory} ({preview.serviceType})
@@ -192,12 +192,12 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
               </div>
             </div>
 
-            <div className="border border-[#E5E7EB] rounded-xl overflow-hidden">
-              <div className="bg-[#F8F9FA] px-4 py-2.5 font-bold flex justify-between">
+            <div className="border border-[#E2D6C3] rounded-xl overflow-hidden">
+              <div className="bg-[#FAF6F0] px-4 py-2.5 font-bold flex justify-between">
                 <span>Item</span>
                 <span>Amount</span>
               </div>
-              <div className="divide-y divide-[#E5E7EB] px-4">
+              <div className="divide-y divide-[#E2D6C3] px-4">
                 <div className="py-2.5 flex justify-between">
                   <span>Base Rate ({preview.serviceType})</span>
                   <strong>₹{preview.baseRate.toLocaleString('en-IN')}</strong>
@@ -233,14 +233,14 @@ export const QuotationsView: React.FC<QuotationsViewProps> = ({ settings, onRefr
                   </div>
                 )}
               </div>
-              <div className="bg-[#0B0D10] text-white px-4 py-3 flex justify-between font-bold text-sm">
+              <div className="bg-[#211A14] text-white px-4 py-3 flex justify-between font-bold text-sm">
                 <span>Final Quotation Amount</span>
-                <span className="text-[#FF5A1F]">₹{preview.finalAmount.toLocaleString('en-IN')}</span>
+                <span className="text-[#C49A65]">₹{preview.finalAmount.toLocaleString('en-IN')}</span>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] text-slate-600 space-y-1">
-              <p className="font-bold text-[#0B0D10]">Terms & Conditions</p>
+            <div className="p-4 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3] text-slate-600 space-y-1">
+              <p className="font-bold text-[#211A14]">Terms & Conditions</p>
               <p>{preview.terms}</p>
               {preview.validityDate && <p>Valid Until: {preview.validityDate}</p>}
             </div>

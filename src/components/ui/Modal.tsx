@@ -64,7 +64,7 @@ export const Modal: React.FC<ModalProps> = ({
           aria-label={title || 'Dialog'}
           className={`fixed inset-0 ${
             nested ? 'z-[90]' : 'z-[80]'
-          } bg-[#0B0D10]/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5`}
+          } bg-[#211A14]/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5`}
           onClick={onClose}
         >
           <motion.div
@@ -73,14 +73,14 @@ export const Modal: React.FC<ModalProps> = ({
             exit={prefersReduced ? undefined : { opacity: 0, scale: 0.97, y: 12 }}
             transition={{ duration: 0.22 }}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full ${SIZE_CLASSES[size]} max-h-[90vh] flex flex-col rounded-2xl sm:rounded-3xl bg-white border border-[#E5E7EB] shadow-2xl overflow-hidden`}
+            className={`w-full ${SIZE_CLASSES[size]} max-h-[90vh] flex flex-col rounded-2xl sm:rounded-3xl bg-white border border-[#E2D6C3] shadow-2xl overflow-hidden`}
           >
             {/* Fixed Header */}
             <div
               className={`shrink-0 px-5 sm:px-6 py-4 flex items-center justify-between gap-4 border-b ${
                 darkHeader
-                  ? 'bg-[#0B0D10] text-white border-white/10'
-                  : 'bg-[#F8F9FA] text-[#0B0D10] border-[#E5E7EB]'
+                  ? 'bg-[#211A14] text-white border-white/10'
+                  : 'bg-[#FAF6F0] text-[#211A14] border-[#E2D6C3]'
               }`}
             >
               {headerContent ? (
@@ -125,7 +125,7 @@ export const Modal: React.FC<ModalProps> = ({
 
             {/* Optional Fixed Footer */}
             {footer && (
-              <div className="shrink-0 px-5 sm:px-6 py-3.5 bg-[#F8F9FA] border-t border-[#E5E7EB] flex flex-wrap items-center justify-end gap-3">
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 bg-[#FAF6F0] border-t border-[#E2D6C3] flex flex-wrap items-center justify-end gap-3">
                 {footer}
               </div>
             )}
