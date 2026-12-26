@@ -97,7 +97,7 @@ export const AboutSection: React.FC = () => {
                   Our Mission
                 </p>
                 <p className="text-sm text-[#211A14] leading-relaxed">
-                  {settings.mission ||
+                  {(settings as { mission?: string }).mission ||
                     'To support busy professionals and partner businesses with punctual, well-kept vehicles and dependable service that keeps schedules on track.'}
                 </p>
               </div>
@@ -106,7 +106,7 @@ export const AboutSection: React.FC = () => {
                   Our Vision
                 </p>
                 <p className="text-sm text-[#211A14] leading-relaxed">
-                  {settings.vision ||
+                  {(settings as { vision?: string }).vision ||
                     'To Become the most trusted and preferred mobility partner, making every journey safer, simple and most convenient to everyone.'}
                 </p>
               </div>
