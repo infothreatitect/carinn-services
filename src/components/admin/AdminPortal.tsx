@@ -200,16 +200,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         if (dashTo && day > dashTo) return false;
         return true;
       });
+      const confirmedCount = filtered.filter((b) => b.status === 'Confirmed').length;
       setDashData({
         stats: {
           totalEnquiries: filtered.length,
           newEnquiries: filtered.filter((b) => b.status === 'New').length,
           genuineEnquiries: 0,
           quotationsSent: 0,
-          confirmedBookings: filtered.filter((b) => b.status === 'Confirmed').length,
+          confirmedBookings: confirmedCount,
           cancelledBookings: filtered.filter((b) => b.status === 'Cancelled').length,
           totalCustomers: new Set(filtered.map((b) => b.customerMobile).filter(Boolean)).size,
           availableVehicles: vehicles.filter((v) => v.active).length,
+          conversionRate:
+            filtered.length > 0 ? Math.round((confirmedCount / filtered.length) * 100) : 0,
         },
         recentEnquiries: filtered.slice(0, 6).map((b) => ({
           id: b.id,
@@ -229,8 +232,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
           customerEmail: b.customerEmail,
           specialRequirements: b.specialRequirements,
         })) as EnquiryV2[],
-        recentConfirmed: [],
-        upcomingSchedule: [],
+        recentBookings: [],
       });
     } finally {
       setDashLoading(false);
