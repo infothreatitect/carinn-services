@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo';
 import { useApp } from '../../context/AppContext';
-import { EXCEL_CITIES_FALLBACK } from '../../data/excelRates';
+import { EXCEL_CITIES_FALLBACK, resolveCityFromLocations } from '../../data/excelRates';
 import { api } from '../../services/api';
 import {
   CityWithRates,
@@ -285,7 +285,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         if (enqVehicle && b.vehicleId !== enqVehicle && !b.vehicleName.toLowerCase().includes(enqVehicle.toLowerCase())) {
           return false;
         }
-        if (enqCity && !b.pickupLocation.toLowerCase().includes(enqCity.toLowerCase())) return false;
+        if (
+          enqCity &&
+          !`${b.pickupLocation} ${b.dropLocation}`.toLowerCase().includes(enqCity.toLowerCase())
+        ) {
+          return false;
+        }
         if (
           q &&
           !`${b.id} ${b.customerName} ${b.customerMobile} ${b.customerEmail} ${b.pickupLocation} ${b.dropLocation} ${b.vehicleName}`
@@ -297,24 +302,33 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         return true;
       });
       setEnquiries(
-        filtered.map((b) => ({
-          id: b.id,
-          createdAt: b.createdAt,
-          status: b.status,
-          pickupLocation: b.pickupLocation,
-          dropLocation: b.dropLocation,
-          pickupDate: b.pickupDate,
-          pickupTime: b.pickupTime,
-          journeyType: b.journeyType,
-          vehicleId: b.vehicleId,
-          vehicleName: b.vehicleName,
-          packageId: b.packageId,
-          packageTitle: b.packageTitle,
-          customerName: b.customerName,
-          customerMobile: b.customerMobile,
-          customerEmail: b.customerEmail,
-          specialRequirements: b.specialRequirements,
-        })) as EnquiryV2[]
+        filtered.map((b) => {
+          const mappedCity = resolveCityFromLocations(
+            null,
+            b.pickupLocation,
+            b.dropLocation,
+            cities
+          );
+          return {
+            id: b.id,
+            createdAt: b.createdAt,
+            status: b.status,
+            pickupCity: mappedCity?.cityName || null,
+            pickupLocation: b.pickupLocation,
+            dropLocation: b.dropLocation,
+            pickupDate: b.pickupDate,
+            pickupTime: b.pickupTime,
+            journeyType: b.journeyType,
+            vehicleId: b.vehicleId,
+            vehicleName: b.vehicleName,
+            packageId: b.packageId,
+            packageTitle: b.packageTitle,
+            customerName: b.customerName,
+            customerMobile: b.customerMobile,
+            customerEmail: b.customerEmail,
+            specialRequirements: b.specialRequirements,
+          };
+        }) as EnquiryV2[]
       );
       setEnquiriesTotal(filtered.length);
     }
@@ -1015,7 +1029,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                               </td>
                               <td className="px-4 py-3">
                                 <p className="font-semibold text-[#211A14]">
-                                  {e.pickupCity || 'Unmapped'}
+                                  {resolveCityFromLocations(
+                                    e.pickupCity,
+                                    e.pickupLocation,
+                                    e.dropLocation,
+                                    cities
+                                  )?.cityName || 'Unmapped'}
                                 </p>
                                 <p className="text-slate-500">
                                   {e.pickupLocation || 'TBD'} → {e.dropLocation || 'TBD'}

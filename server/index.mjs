@@ -550,7 +550,15 @@ app.post('/api/bookings', bookingRateLimiter, asyncHandler(async (req, res) => {
     mobile: customerMobile,
     email: customerEmail,
   });
-  const pickupCity = typeof body.pickupCity === 'string' ? body.pickupCity.trim() : '';
+  let pickupCity = typeof body.pickupCity === 'string' ? body.pickupCity.trim() : '';
+  if (!pickupCity) {
+    const cityRows = await dbAll('SELECT cityName FROM cities WHERE active = 1');
+    const locCombined = `${pickupLocation} ${dropLocation}`.toUpperCase();
+    const matchedCity =
+      cityRows.find((c) => pickupLocation.toUpperCase().includes(c.cityName.toUpperCase())) ||
+      cityRows.find((c) => locCombined.includes(c.cityName.toUpperCase()));
+    if (matchedCity) pickupCity = matchedCity.cityName;
+  }
   await dbRun(
     `INSERT INTO bookings (
       id, createdAt, status, pickupLocation, dropLocation, pickupDate, pickupTime,

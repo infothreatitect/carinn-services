@@ -55,6 +55,71 @@ const RAW_EXCEL_ROWS: RawExcelRow[] = [
   ['COIMBATORE', 1400, 2200, null, 17, 200, 2200, 3600, null, 25, 335],
 ];
 
+const CITY_ALIASES: Record<string, string> = {
+  BANGALORE: 'BENGALURU',
+  BLR: 'BENGALURU',
+  KOCHI: 'COCHIN',
+  COK: 'COCHIN',
+  KOZHIKODE: 'CALICUT',
+  CCJ: 'CALICUT',
+  BARODA: 'VADODARA',
+  BDQ: 'VADODARA',
+  VIZAG: 'VISAKHAPATNAM',
+  VTZ: 'VISAKHAPATNAM',
+  VIJAYAWADA: 'VIJYAWADA',
+  VGA: 'VIJYAWADA',
+  TIRUCHIRAPPALLI: 'TRICHY',
+  TRZ: 'TRICHY',
+  TIRUPATI: 'TIRUPATHI',
+  SILVASSA: 'SILVASSSA',
+  PONDY: 'PONDICHERRY',
+  PUDUCHERRY: 'PONDICHERRY',
+  AHMEDNAGAR: 'AHMADNAGAR',
+  BOM: 'MUMBAI',
+  PNQ: 'PUNE',
+  AMD: 'AHMEDABAD',
+  HYD: 'HYDERABAD',
+  MAA: 'CHENNAI',
+  GOI: 'GOA',
+  NAG: 'NAGPUR',
+  STV: 'SURAT',
+  CJB: 'COIMBATORE',
+  IXM: 'MADURAI',
+  RPR: 'RAIPUR',
+};
+
+export function resolveCityFromLocations(
+  pickupCity?: string | null,
+  pickupLocation?: string | null,
+  dropLocation?: string | null,
+  cities: CityWithRates[] = EXCEL_CITIES_FALLBACK
+): CityWithRates | null {
+  const activeCities = cities.length > 0 ? cities : EXCEL_CITIES_FALLBACK;
+  const findByText = (raw?: string | null): CityWithRates | null => {
+    if (!raw || !raw.trim()) return null;
+    const upper = raw.toUpperCase();
+    const exact = activeCities.find((c) => c.cityName.toUpperCase() === upper.trim());
+    if (exact) return exact;
+    const direct = activeCities.find((c) => upper.includes(c.cityName.toUpperCase()));
+    if (direct) return direct;
+    for (const [alias, canonical] of Object.entries(CITY_ALIASES)) {
+      const regex = new RegExp(`\\b${alias}\\b`, 'i');
+      if (regex.test(upper)) {
+        const match = activeCities.find((c) => c.cityName.toUpperCase() === canonical);
+        if (match) return match;
+      }
+    }
+    return null;
+  };
+
+  return (
+    findByText(pickupCity) ||
+    findByText(pickupLocation) ||
+    findByText(dropLocation) ||
+    null
+  );
+}
+
 export const EXCEL_CITIES_FALLBACK: CityWithRates[] = RAW_EXCEL_ROWS.map((row) => {
   const [
     cityName,

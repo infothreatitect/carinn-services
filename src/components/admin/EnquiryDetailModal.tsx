@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { api } from '../../services/api';
+import { resolveCityFromLocations } from '../../data/excelRates';
 import {
   CityWithRates,
   ConfirmedBookingRecord,
@@ -87,17 +88,14 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
     return 'Sedan';
   };
 
-  const matchCityFromEnquiry = (pickupCity?: string | null, pickupLocation?: string | null) => {
-    if (pickupCity) {
-      const exact = cities.find((c) => c.cityName.toUpperCase() === pickupCity.toUpperCase());
-      if (exact) return exact.id;
-    }
-    if (pickupLocation) {
-      const locUpper = pickupLocation.toUpperCase();
-      const matched = cities.find((c) => locUpper.includes(c.cityName.toUpperCase()));
-      if (matched) return matched.id;
-    }
-    return '';
+  const matchCityFromEnquiry = (
+    pickupCity?: string | null,
+    pickupLocation?: string | null,
+    dropLocation?: string | null
+  ) => {
+    return (
+      resolveCityFromLocations(pickupCity, pickupLocation, dropLocation, cities)?.id || ''
+    );
   };
 
   // Quotation adjustments
@@ -122,7 +120,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       setFollowUpDate(data.enquiry.followUpDate || '');
       const matchedCityId = matchCityFromEnquiry(
         data.enquiry.pickupCity,
-        data.enquiry.pickupLocation
+        data.enquiry.pickupLocation,
+        data.enquiry.dropLocation
       );
       if (matchedCityId) setSelectedCity(matchedCityId);
       setSelectedCategory(data.enquiry.vehicleName || data.enquiry.vehicleCategory || 'Sedan');
@@ -146,7 +145,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
         setFollowUpDate(fallbackEnquiry.followUpDate || '');
         const matchedCityId = matchCityFromEnquiry(
           fallbackEnquiry.pickupCity,
-          fallbackEnquiry.pickupLocation
+          fallbackEnquiry.pickupLocation,
+          fallbackEnquiry.dropLocation
         );
         if (matchedCityId) setSelectedCity(matchedCityId);
         setSelectedCategory(
@@ -402,7 +402,13 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                 Travel Information
               </p>
               <p className="font-semibold text-[#211A14]">
-                City: {enquiry.pickupCity || 'Not Mapped'}
+                City:{' '}
+                {resolveCityFromLocations(
+                  enquiry.pickupCity,
+                  enquiry.pickupLocation,
+                  enquiry.dropLocation,
+                  cities
+                )?.cityName || 'Not Mapped'}
               </p>
               <p className="text-slate-700">
                 {enquiry.pickupLocation || 'TBD'} → {enquiry.dropLocation || 'TBD'}
