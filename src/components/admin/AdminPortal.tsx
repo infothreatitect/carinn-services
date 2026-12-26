@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo';
 import { useApp } from '../../context/AppContext';
+import { EXCEL_CITIES_FALLBACK } from '../../data/excelRates';
 import { api } from '../../services/api';
 import {
   CityWithRates,
@@ -121,6 +122,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   const [enqSearch, setEnqSearch] = useState('');
   const [enqCity, setEnqCity] = useState('');
   const [enqVehicle, setEnqVehicle] = useState('');
+  const [enqService, setEnqService] = useState('');
   const [enqStatus, setEnqStatus] = useState('');
   const [enqFrom, setEnqFrom] = useState('');
   const [enqTo, setEnqTo] = useState('');
@@ -151,8 +153,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   const [cancelBookingTarget, setCancelBookingTarget] = useState<ConfirmedBookingRecord | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
-  // Cities for dropdowns
-  const [cities, setCities] = useState<CityWithRates[]>([]);
+  // Cities for dropdowns (seeded with Excel fallback so all 38 cities are always available)
+  const [cities, setCities] = useState<CityWithRates[]>(EXCEL_CITIES_FALLBACK);
+  const [dashLoading, setDashLoading] = useState(false);
 
   // Customers
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
@@ -186,20 +189,60 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   const [settingsSaved, setSettingsSaved] = useState(false);
 
   const loadDashboard = async () => {
+    setDashLoading(true);
     try {
       const d = await api.v2Dashboard(dashFrom, dashTo);
       setDashData(d);
     } catch {
-      // handled gracefully
+      const filtered = bookingEnquiries.filter((b) => {
+        const day = (b.createdAt || '').slice(0, 10);
+        if (dashFrom && day < dashFrom) return false;
+        if (dashTo && day > dashTo) return false;
+        return true;
+      });
+      setDashData({
+        stats: {
+          totalEnquiries: filtered.length,
+          newEnquiries: filtered.filter((b) => b.status === 'New').length,
+          genuineEnquiries: 0,
+          quotationsSent: 0,
+          confirmedBookings: filtered.filter((b) => b.status === 'Confirmed').length,
+          cancelledBookings: filtered.filter((b) => b.status === 'Cancelled').length,
+          totalCustomers: new Set(filtered.map((b) => b.customerMobile).filter(Boolean)).size,
+          availableVehicles: vehicles.filter((v) => v.active).length,
+        },
+        recentEnquiries: filtered.slice(0, 6).map((b) => ({
+          id: b.id,
+          createdAt: b.createdAt,
+          status: b.status,
+          pickupLocation: b.pickupLocation,
+          dropLocation: b.dropLocation,
+          pickupDate: b.pickupDate,
+          pickupTime: b.pickupTime,
+          journeyType: b.journeyType,
+          vehicleId: b.vehicleId,
+          vehicleName: b.vehicleName,
+          packageId: b.packageId,
+          packageTitle: b.packageTitle,
+          customerName: b.customerName,
+          customerMobile: b.customerMobile,
+          customerEmail: b.customerEmail,
+          specialRequirements: b.specialRequirements,
+        })) as EnquiryV2[],
+        recentConfirmed: [],
+        upcomingSchedule: [],
+      });
+    } finally {
+      setDashLoading(false);
     }
   };
 
   const loadCities = async () => {
     try {
       const list = await api.v2Rates();
-      setCities(list);
+      if (list.length > 0) setCities(list);
     } catch {
-      // ignore
+      // Retain EXCEL_CITIES_FALLBACK
     }
   };
 
@@ -303,7 +346,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     if (!adminUser) return;
     loadDashboard();
     loadCities();
-  }, [adminUser, dashFrom, dashTo]);
+  }, [adminUser, section, dashFrom, dashTo, bookingEnquiries.length]);
 
   useEffect(() => {
     if (!adminUser) return;
@@ -501,6 +544,39 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                    dashLoading
+                      ? 'bg-[#E9D3B3]/60 text-[#493323]'
+                      : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {dashLoading ? 'Syncing...' : 'Live Auto-Fetch'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const today = new Date().toISOString().slice(0, 10);
+                    setDashFrom(today);
+                    setDashTo(today);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E2D6C3] bg-white hover:bg-[#FAF6F0] font-medium cursor-pointer"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const end = new Date();
+                    const start = new Date();
+                    start.setDate(end.getDate() - 7);
+                    setDashFrom(start.toISOString().slice(0, 10));
+                    setDashTo(end.toISOString().slice(0, 10));
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E2D6C3] bg-white hover:bg-[#FAF6F0] font-medium cursor-pointer"
+                >
+                  7 Days
+                </button>
                 <input
                   type="date"
                   value={dashFrom}
@@ -806,14 +882,27 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                     }}
                     className="rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
                   >
-                    <option value="">All Vehicles</option>
-                    <option value="Sedan">Sedan</option>
-                    <option value="Innova Crysta">Innova Crysta</option>
+                    <option value="">All Vehicles (Excel)</option>
+                    <option value="Sedan">SEDAN</option>
+                    <option value="Innova Crysta">INNOVA CRYSTA</option>
                     {vehicles.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.name}
                       </option>
                     ))}
+                  </select>
+                  <select
+                    value={enqService}
+                    onChange={(e) => {
+                      setEnqService(e.target.value);
+                      setEnqPage(1);
+                    }}
+                    className="rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+                  >
+                    <option value="">All Services (Excel)</option>
+                    <option value="Transfer">TRANSFER</option>
+                    <option value="Transfer 08/80">08/80</option>
+                    <option value="Point to Point">POINT TO POINT</option>
                   </select>
                   <select
                     value={enqStatus}
@@ -900,7 +989,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                             </td>
                           </tr>
                         ) : (
-                          enquiries.map((e) => (
+                          (enqService
+                            ? enquiries.filter(
+                                (item) =>
+                                  (item.serviceType || item.packageTitle || '')
+                                    .toLowerCase()
+                                    .includes(enqService.toLowerCase()) ||
+                                  (enqService === 'Transfer 08/80' &&
+                                    (item.packageTitle || '').includes('8 HRS'))
+                              )
+                            : enquiries
+                          ).map((e) => (
                             <tr key={e.id} className="hover:bg-[#FAF6F0]">
                               <td className="px-4 py-3 font-bold text-[#211A14] whitespace-nowrap">
                                 {e.id}
@@ -1374,6 +1473,34 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
               onChange={(e) => setNewEnq((p) => ({ ...p, pickupDate: e.target.value }))}
               className="rounded-xl border border-[#E2D6C3] px-3 py-2.5 text-sm"
             />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <select
+              value={newEnq.vehicleCategory}
+              onChange={(e) =>
+                setNewEnq((p) => ({
+                  ...p,
+                  vehicleCategory: e.target.value,
+                  vehicleName:
+                    e.target.value === 'Innova Crysta'
+                      ? 'Toyota Innova Crysta'
+                      : 'Maruti Suzuki Dzire',
+                }))
+              }
+              className="rounded-xl border border-[#E2D6C3] px-3 py-2.5 text-sm bg-white"
+            >
+              <option value="Sedan">SEDAN (Excel)</option>
+              <option value="Innova Crysta">INNOVA CRYSTA (Excel)</option>
+            </select>
+            <select
+              value={newEnq.serviceType}
+              onChange={(e) => setNewEnq((p) => ({ ...p, serviceType: e.target.value }))}
+              className="rounded-xl border border-[#E2D6C3] px-3 py-2.5 text-sm bg-white"
+            >
+              <option value="Transfer">TRANSFER</option>
+              <option value="Transfer 08/80">08/80</option>
+              <option value="Point to Point">POINT TO POINT</option>
+            </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <input
