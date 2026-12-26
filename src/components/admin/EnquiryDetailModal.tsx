@@ -19,6 +19,7 @@ import {
 
 interface EnquiryDetailModalProps {
   enquiryId: string | null;
+  fallbackEnquiry?: EnquiryV2 | null;
   cities: CityWithRates[];
   onClose: () => void;
   onUpdated: () => void;
@@ -38,6 +39,7 @@ const WORKFLOW_STATUSES: WorkflowStatus[] = [
 
 export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   enquiryId,
+  fallbackEnquiry = null,
   cities,
   onClose,
   onUpdated,
@@ -113,7 +115,41 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       setExtraKm(Number(data.enquiry.extraKm || 0));
       setExtraHours(Number(data.enquiry.extraHours || 0));
     } catch (err) {
-      setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to load' });
+      if (fallbackEnquiry && fallbackEnquiry.id === id) {
+        setEnquiry(fallbackEnquiry);
+        setHistory([]);
+        setQuotations([]);
+        setConfirmedBooking(null);
+        setWorkflowStatus(fallbackEnquiry.status);
+        setInternalNotes(fallbackEnquiry.internalNotes || '');
+        setFollowUpDate(fallbackEnquiry.followUpDate || '');
+        if (fallbackEnquiry.pickupCity) {
+          const match = cities.find(
+            (c) => c.cityName.toUpperCase() === fallbackEnquiry.pickupCity?.toUpperCase()
+          );
+          if (match) setSelectedCity(match.id);
+        }
+        if (
+          fallbackEnquiry.vehicleCategory === 'Innova Crysta' ||
+          fallbackEnquiry.vehicleName.toLowerCase().includes('crysta')
+        ) {
+          setSelectedCategory('Innova Crysta');
+        } else {
+          setSelectedCategory('Sedan');
+        }
+        if (
+          fallbackEnquiry.serviceType === 'Transfer' ||
+          fallbackEnquiry.serviceType === 'Transfer 08/80' ||
+          fallbackEnquiry.serviceType === 'Point to Point'
+        ) {
+          setSelectedService(fallbackEnquiry.serviceType);
+        }
+        setExtraKm(Number(fallbackEnquiry.extraKm || 0));
+        setExtraHours(Number(fallbackEnquiry.extraHours || 0));
+        setActionMsg(null);
+      } else {
+        setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to load' });
+      }
     } finally {
       setLoading(false);
     }
@@ -145,13 +181,51 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       .then((res) => {
         if (!cancelled) setCalcResult(res);
       })
-      .catch((err) => {
-        if (!cancelled) {
+      .catch(() => {
+        if (cancelled) return;
+        const city = cities.find((c) => c.id === selectedCity);
+        const rateRow = city
+          ? selectedCategory === 'Innova Crysta'
+            ? city.innovaCrysta
+            : city.sedan
+          : null;
+        if (!city || !rateRow) {
+          setCalcResult({ valid: false, error: 'Rate unavailable for selected city.' });
+          return;
+        }
+        const baseRate =
+          selectedService === 'Transfer'
+            ? rateRow.transferRate
+            : selectedService === 'Transfer 08/80'
+            ? rateRow.package0880Rate
+            : rateRow.pointToPointRate;
+        if (baseRate === null || baseRate === undefined) {
           setCalcResult({
             valid: false,
-            error: err instanceof Error ? err.message : 'Rate unavailable',
+            missingRate: true,
+            error: `${selectedService} rate is not configured for ${city.cityName} (${selectedCategory}) in the Excel sheet.`,
           });
+          return;
         }
+        const extraKmRate = Number(rateRow.extraKmRate || 0);
+        const extraHourRate = Number(rateRow.extraHourRate || 0);
+        const extraKmTotal = extraKm * extraKmRate;
+        const extraHoursTotal = extraHours * extraHourRate;
+        setCalcResult({
+          valid: true,
+          cityId: city.id,
+          cityName: city.cityName,
+          vehicleCategory: selectedCategory,
+          serviceType: selectedService,
+          baseRate,
+          extraKm,
+          extraKmRate,
+          extraKmTotal,
+          extraHours,
+          extraHourRate,
+          extraHoursTotal,
+          estimatedTotal: baseRate + extraKmTotal + extraHoursTotal,
+        });
       });
     return () => {
       cancelled = true;

@@ -1405,6 +1405,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
       {/* MODALS */}
       <EnquiryDetailModal
         enquiryId={selectedEnquiryId}
+        fallbackEnquiry={enquiries.find((e) => e.id === selectedEnquiryId) || null}
         cities={cities}
         onClose={() => setSelectedEnquiryId(null)}
         onUpdated={() => {
