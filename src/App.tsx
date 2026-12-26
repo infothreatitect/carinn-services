@@ -125,7 +125,7 @@ const MainRouter: React.FC = () => {
       />
 
       <main className="flex-1">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
           {currentPage === 'home' && (
             <motion.div
               key="page-home"
