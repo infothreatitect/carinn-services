@@ -104,10 +104,15 @@ export const BookingModal: React.FC = () => {
   }, [isBookingModalOpen]);
 
   useEffect(() => {
-    if (!isBookingModalOpen || !stepperRef.current) return;
-    const activeBtn = stepperRef.current.querySelector<HTMLElement>('[aria-current="step"]');
-    if (activeBtn) {
-      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (!isBookingModalOpen) return;
+    if (stepContentRef.current) {
+      stepContentRef.current.scrollTop = 0;
+    }
+    if (stepperRef.current) {
+      const activeBtn = stepperRef.current.querySelector<HTMLElement>('[aria-current="step"]');
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
     }
   }, [bookingModalStep, isBookingModalOpen]);
 
@@ -266,10 +271,10 @@ export const BookingModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 20 }}
             transition={{ duration: 0.28 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl rounded-3xl bg-[#FAF6F0] border border-[#C49A65]/40 shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-3xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-3xl bg-[#FAF6F0] border border-[#C49A65]/40 shadow-2xl overflow-hidden my-auto"
           >
             {/* Modal Header */}
-            <div className="bg-[#211A14] text-[#FAF6F0] px-6 py-4 flex items-center justify-between border-b border-[#C49A65]/25">
+            <div className="shrink-0 bg-[#211A14] text-[#FAF6F0] px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-[#C49A65]/25">
               <BrandLogo variant="dark" size="sm" showWordmark />
               <button
                 type="button"
@@ -283,7 +288,7 @@ export const BookingModal: React.FC = () => {
 
             {/* Stepper */}
             {bookingModalStep <= 5 && (
-              <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-[#C49A65]/20 bg-white/50">
+              <div className="shrink-0 px-4 sm:px-6 pt-3.5 sm:pt-4 pb-3 border-b border-[#C49A65]/20 bg-white/50">
                 <div
                   ref={stepperRef}
                   className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar"
@@ -333,7 +338,10 @@ export const BookingModal: React.FC = () => {
             )}
 
             {/* Step Content */}
-            <div ref={stepContentRef} className="p-5 sm:p-8 max-h-[68vh] sm:max-h-[75vh] overflow-y-auto">
+            <div
+              ref={stepContentRef}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y p-5 sm:p-8"
+            >
               {/* STEP 1: Journey Details */}
               {bookingModalStep === 1 && (
                 <div className="space-y-4">
@@ -907,7 +915,7 @@ export const BookingModal: React.FC = () => {
 
             {/* Footer Controls */}
             {bookingModalStep <= 5 && (
-              <div className="px-6 py-4 bg-white/70 border-t border-[#C49A65]/20 flex items-center justify-between gap-3">
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 sm:py-4 bg-white/70 border-t border-[#C49A65]/20 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   disabled={isSubmitting}
