@@ -112,19 +112,19 @@ export const ContactSection: React.FC = () => {
                   <div className="h-11 w-11 rounded-xl bg-[#211A14] flex items-center justify-center shrink-0">
                     <Mail className="w-5 h-5 text-[#C49A65]" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <span className="block text-[11px] uppercase tracking-wider text-[#817466]">
                       Email Desks
                     </span>
                     <a
                       href={`mailto:${settings.primaryEmail}`}
-                      className="block font-medium text-sm text-[#211A14] hover:text-[#C49A65] transition-colors"
+                      className="block font-medium text-sm text-[#211A14] hover:text-[#C49A65] transition-colors break-all"
                     >
                       {settings.primaryEmail}
                     </a>
                     <a
                       href={`mailto:${settings.secondaryEmail}`}
-                      className="block font-medium text-sm text-[#211A14] hover:text-[#C49A65] transition-colors"
+                      className="block font-medium text-sm text-[#211A14] hover:text-[#C49A65] transition-colors break-all"
                     >
                       {settings.secondaryEmail}
                     </a>
@@ -133,7 +133,7 @@ export const ContactSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 sm:flex sm:flex-wrap gap-3">
+            <div className="mt-8 grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap gap-3">
               <a
                 href={whatsappUrl}
                 target="_blank"

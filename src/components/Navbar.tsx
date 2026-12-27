@@ -43,13 +43,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 ${
+      className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 ${
         scrolled
           ? 'bg-[#211A14]/95 backdrop-blur-xl border-b border-[#C49A65]/25 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.28)]'
-          : 'bg-gradient-to-b from-[#211A14]/75 via-[#211A14]/40 to-transparent py-5'
+          : 'bg-gradient-to-b from-[#211A14]/75 via-[#211A14]/40 to-transparent py-4 sm:py-5'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="max-w-7xl mx-auto px-3 min-[375px]:px-4 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
         <a
           href={BASE_URL}
           onClick={(e) => {
@@ -97,10 +97,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <a
             href={`tel:+91${settings.phone.replace(/^0/, '')}`}
-            className="gold-glow-btn inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-xs sm:text-sm tracking-wide whitespace-nowrap"
+            className="gold-glow-btn inline-flex items-center gap-1.5 sm:gap-2 px-2.5 min-[375px]:px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-[11px] min-[375px]:text-xs sm:text-sm tracking-wide whitespace-nowrap shrink-0"
           >
-            <Phone className="w-3.5 h-3.5" />
-            <span>Call Now</span>
+            <Phone className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Call<span className="hidden min-[360px]:inline"> Now</span>
+            </span>
           </a>
 
           <button

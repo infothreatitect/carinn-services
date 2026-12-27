@@ -170,15 +170,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
           transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="glass-ivory rounded-3xl p-4 sm:p-5 lg:p-6"
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 items-end">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#C49A65]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+                <MapPin className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Pickup Location
               </span>
               <input
                 type="text"
-                placeholder="City, Airport, or Address"
+                placeholder="City or airport"
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
                 className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
@@ -186,13 +186,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
-                <Navigation className="w-3.5 h-3.5 text-[#C49A65]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+                <Navigation className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Drop Location
               </span>
               <input
                 type="text"
-                placeholder="Destination City or Venue"
+                placeholder="Drop city or venue"
                 value={dropLocation}
                 onChange={(e) => setDropLocation(e.target.value)}
                 className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
@@ -247,7 +247,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
               type="submit"
               whileHover={prefersReduced ? undefined : { scale: 1.02 }}
               whileTap={prefersReduced ? undefined : { scale: 0.98 }}
-              className="gold-glow-btn w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-sm py-3 px-5 cursor-pointer transition-colors"
+              className="gold-glow-btn w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-sm py-3 px-5 cursor-pointer transition-colors whitespace-nowrap"
             >
               <Search className="w-4 h-4 text-[#C49A65]" />
               <span>Search Ride</span>

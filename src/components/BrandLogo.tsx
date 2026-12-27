@@ -24,7 +24,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const isDark = variant === 'dark';
 
   return (
-    <div className={`inline-flex items-center gap-3 select-none ${className}`}>
+    <div className={`inline-flex items-center gap-2 sm:gap-3 select-none min-w-0 ${className}`}>
       <div
         className={`${SIZE_MAP[size]} shrink-0 rounded-full p-0.5 flex items-center justify-center overflow-hidden transition-transform duration-300 ${
           isDark
@@ -39,16 +39,16 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         />
       </div>
       {showWordmark && (
-        <div className="flex flex-col leading-none">
+        <div className="flex flex-col leading-none min-w-0">
           <span
-            className={`font-display font-bold tracking-[0.12em] sm:tracking-[0.16em] text-xs sm:text-base whitespace-nowrap ${
+            className={`font-display font-bold tracking-[0.08em] min-[375px]:tracking-[0.12em] sm:tracking-[0.16em] text-[11px] min-[375px]:text-xs sm:text-base whitespace-nowrap ${
               isDark ? 'text-[#FAF6F0]' : 'text-[#211A14]'
             }`}
           >
             CARINN SERVICES
           </span>
           <span
-            className={`mt-1 text-[8px] sm:text-[10px] tracking-[0.18em] sm:tracking-[0.24em] font-medium uppercase whitespace-nowrap ${
+            className={`mt-1 text-[7.5px] min-[375px]:text-[8px] sm:text-[10px] tracking-[0.14em] min-[375px]:tracking-[0.18em] sm:tracking-[0.24em] font-medium uppercase whitespace-nowrap ${
               isDark ? 'text-[#E9D3B3]' : 'text-[#817466]'
             }`}
           >
