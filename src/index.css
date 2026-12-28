@@ -71,11 +71,16 @@
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 
-/* Hide scrollbars cleanly where desired */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
+/* Hide scrollbars cleanly across the site while preserving scroll */
+html,
+body,
+* {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
 }
