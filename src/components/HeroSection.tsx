@@ -64,33 +64,35 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
   };
 
   return (
-    <section id="home" className="relative min-h-[92vh] flex flex-col justify-between overflow-hidden bg-[#211A14]">
+    <section id="home" className="relative min-h-[88vh] sm:min-h-[92vh] flex flex-col justify-between bg-[#211A14]">
       {/* Cinematic Parallax & Ken Burns Background */}
-      <motion.div
-        style={{ y: yBg, scale: scaleBg }}
-        initial={prefersReduced ? false : { scale: 1.05, opacity: 0.85 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
-        className="absolute inset-0 pointer-events-none will-change-transform"
-      >
-        <img
-          src={HERO_IMAGE_PATH}
-          alt="Luxury black executive sedan at golden hour"
-          className="w-full h-full object-cover object-[65%_center] md:object-[62%_55%]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#211A14]/80 via-[#211A14]/35 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#211A14]/85 via-transparent to-[#211A14]/25" />
-      </motion.div>
-
-      {/* Ambient Golden-Hour Light Shimmer */}
-      {!prefersReduced && (
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
-          aria-hidden="true"
-          animate={{ x: ['-15%', '15%', '-15%'], opacity: [0.18, 0.32, 0.18] }}
-          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-24 right-1/4 w-[520px] h-[520px] rounded-full bg-[#C49A65]/20 blur-[130px] pointer-events-none"
-        />
-      )}
+          style={{ y: yBg, scale: scaleBg }}
+          initial={prefersReduced ? false : { scale: 1.05, opacity: 0.85 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-0 will-change-transform"
+        >
+          <img
+            src={HERO_IMAGE_PATH}
+            alt="Luxury black executive sedan at golden hour"
+            className="w-full h-full object-cover object-[65%_center] md:object-[62%_55%]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#211A14]/80 via-[#211A14]/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#211A14]/85 via-transparent to-[#211A14]/25" />
+        </motion.div>
+
+        {/* Ambient Golden-Hour Light Shimmer */}
+        {!prefersReduced && (
+          <motion.div
+            aria-hidden="true"
+            animate={{ x: ['-15%', '15%', '-15%'], opacity: [0.18, 0.32, 0.18] }}
+            transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute -top-24 right-1/4 w-[520px] h-[520px] rounded-full bg-[#C49A65]/20 blur-[130px]"
+          />
+        )}
+      </div>
 
       {/* Hero Copy */}
       <motion.div
@@ -161,14 +163,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
         </motion.div>
       </motion.div>
 
-      {/* Frosted-Glass Horizontal Booking Search Panel */}
-      <div className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pb-10 sm:pb-14">
+      {/* Frosted-Glass Horizontal Booking Search Panel anchored at bottom of Hero */}
+      <div className="relative z-20 max-w-7xl mx-auto w-full px-5 sm:px-8 -mb-10 sm:-mb-12">
         <motion.form
           onSubmit={handleSearchRide}
           initial={prefersReduced ? false : { opacity: 0, y: 32 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="glass-ivory rounded-3xl p-4 sm:p-5 lg:p-6"
+          className="glass-ivory rounded-3xl p-4 sm:p-5 lg:p-6 shadow-[0_24px_60px_-15px_rgba(33,26,20,0.35)]"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 items-end">
             <label className="flex flex-col gap-1.5">
@@ -181,7 +183,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 placeholder="City or airport"
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
-                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
@@ -195,45 +197,45 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 placeholder="Drop city or venue"
                 value={dropLocation}
                 onChange={(e) => setDropLocation(e.target.value)}
-                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#C49A65]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Pickup Date
               </span>
               <input
                 type="date"
                 value={pickupDate}
                 onChange={(e) => setPickupDate(e.target.value)}
-                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#C49A65]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Pickup Time
               </span>
               <input
                 type="time"
                 value={pickupTime}
                 onChange={(e) => setPickupTime(e.target.value)}
-                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5 text-[#C49A65]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+                <Compass className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Journey Type
               </span>
               <select
                 value={journeyType}
                 onChange={(e) => setJourneyType(e.target.value as JourneyType)}
-                className="w-full rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 py-2.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               >
                 {JOURNEY_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -247,9 +249,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
               type="submit"
               whileHover={prefersReduced ? undefined : { scale: 1.02 }}
               whileTap={prefersReduced ? undefined : { scale: 0.98 }}
-              className="gold-glow-btn w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-sm py-3 px-5 cursor-pointer transition-colors whitespace-nowrap"
+              className="gold-glow-btn w-full h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-sm px-5 cursor-pointer transition-colors whitespace-nowrap"
             >
-              <Search className="w-4 h-4 text-[#C49A65]" />
+              <Search className="w-4 h-4 text-[#C49A65] shrink-0" />
               <span>Search Ride</span>
             </motion.button>
           </div>
