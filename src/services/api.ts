@@ -326,6 +326,12 @@ export const api = {
       method: 'DELETE',
     }),
 
+  v2ImportVendorRates: (fileBase64: string, filename: string, defaultVendorName = '') =>
+    request<{ importedCount: number; skippedCount: number }>('/api/admin/v2/vendor-rates/import', {
+      method: 'POST',
+      body: JSON.stringify({ fileBase64, filename, defaultVendorName }),
+    }),
+
   v2ApplyPricing: (
     id: string,
     payload: {

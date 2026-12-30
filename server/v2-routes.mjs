@@ -1,5 +1,6 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import * as XLSX from 'xlsx';
 import { dbAll, dbGet, dbRun, dbTransaction } from './db.mjs';
 import {
   calculateCityRate,
@@ -624,6 +625,114 @@ export function createV2Router(requireAdmin, asyncHandler) {
     res.json({ ok: true });
   }));
 
+  router.post('/vendor-rates/import', asyncHandler(async (req, res) => {
+    const { fileBase64, filename = 'vendor-rates.xlsx', defaultVendorName = '' } = req.body || {};
+    if (!fileBase64) return res.status(400).json({ error: 'File data is required' });
+
+    const buf = Buffer.from(String(fileBase64), 'base64');
+    if (buf.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'File size must be under 5 MB' });
+    }
+
+    let wb;
+    try {
+      wb = XLSX.read(buf, { type: 'buffer' });
+    } catch {
+      return res.status(400).json({ error: 'Unable to parse Excel/CSV file' });
+    }
+
+    const sheetName = wb.SheetNames[0];
+    if (!sheetName) return res.status(400).json({ error: 'No worksheet found in file' });
+    const sheet = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: 'Worksheet is empty' });
+    }
+
+    const fallbackVendor =
+      String(defaultVendorName || '').trim() ||
+      String(filename).replace(/\.(xlsx|xls|csv)$/i, '').trim() ||
+      'Default Vendor';
+
+    const normalizeKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const pickField = (row, aliases) => {
+      for (const [k, v] of Object.entries(row)) {
+        if (aliases.includes(normalizeKey(k))) return v;
+      }
+      return '';
+    };
+    const parseNum = (v) => {
+      const n = Number(String(v ?? '').replace(/,/g, '').trim());
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    const recordsToInsert = [];
+    for (const row of rows) {
+      const vendorName =
+        String(pickField(row, ['vendorname', 'vendor', 'partnername', 'partner']) || fallbackVendor).trim();
+      const cityName = String(pickField(row, ['cityname', 'city', 'location']) || '').trim();
+      const vehicleCategory = String(
+        pickField(row, ['vehiclecategory', 'category', 'vehicle', 'carcategory']) || 'Sedan'
+      ).trim();
+      const serviceType = String(
+        pickField(row, ['servicetype', 'service', 'package', 'dutytype']) || 'Transfer 08/80'
+      ).trim();
+      const baseRate = parseNum(pickField(row, ['baserate', 'rate', 'amount', 'price']));
+      const extraKmRate = parseNum(pickField(row, ['extrakmrate', 'extrakm', 'kmrate']));
+      const extraHourRate = parseNum(pickField(row, ['extrahourrate', 'extrahour', 'extrahours', 'hourrate']));
+      const notes = String(pickField(row, ['notes', 'remarks', 'note']) || '').trim();
+
+      if (!cityName) continue;
+      recordsToInsert.push({
+        id: genCode('VND'),
+        vendorName,
+        cityName,
+        vehicleCategory,
+        serviceType,
+        baseRate,
+        extraKmRate,
+        extraHourRate,
+        notes,
+      });
+    }
+
+    if (recordsToInsert.length === 0) {
+      return res.status(400).json({
+        error: 'No valid rows found. Ensure your file has at least a City column (plus optional Vendor Name, Vehicle Category, Service Type, Base Rate, Extra KM, Extra Hour, Notes).',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbTransaction(async (tx) => {
+      for (const rec of recordsToInsert) {
+        await tx.run(
+          `INSERT INTO vendor_rates (
+            id, vendorName, cityName, vehicleCategory, serviceType,
+            baseRate, extraKmRate, extraHourRate, notes, updatedBy, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            rec.id,
+            rec.vendorName,
+            rec.cityName,
+            rec.vehicleCategory,
+            rec.serviceType,
+            rec.baseRate,
+            rec.extraKmRate,
+            rec.extraHourRate,
+            rec.notes,
+            req.admin.username,
+            nowIso,
+          ]
+        );
+      }
+    });
+
+    res.status(201).json({
+      importedCount: recordsToInsert.length,
+      skippedCount: rows.length - recordsToInsert.length,
+    });
+  }));
+
   // WORKFLOW STATUS & NOTES UPDATE
   router.patch('/enquiries/:id/workflow', asyncHandler(async (req, res) => {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
@@ -836,6 +945,114 @@ export function createV2Router(requireAdmin, asyncHandler) {
     const result = await dbRun('DELETE FROM vendor_rates WHERE id = ?', [req.params.id]);
     if (result.changes === 0) return res.status(404).json({ error: 'Vendor rate not found' });
     res.json({ ok: true });
+  }));
+
+  router.post('/vendor-rates/import', asyncHandler(async (req, res) => {
+    const { fileBase64, filename = 'vendor-rates.xlsx', defaultVendorName = '' } = req.body || {};
+    if (!fileBase64) return res.status(400).json({ error: 'File data is required' });
+
+    const buf = Buffer.from(String(fileBase64), 'base64');
+    if (buf.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'File size must be under 5 MB' });
+    }
+
+    let wb;
+    try {
+      wb = XLSX.read(buf, { type: 'buffer' });
+    } catch {
+      return res.status(400).json({ error: 'Unable to parse Excel/CSV file' });
+    }
+
+    const sheetName = wb.SheetNames[0];
+    if (!sheetName) return res.status(400).json({ error: 'No worksheet found in file' });
+    const sheet = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: 'Worksheet is empty' });
+    }
+
+    const fallbackVendor =
+      String(defaultVendorName || '').trim() ||
+      String(filename).replace(/\.(xlsx|xls|csv)$/i, '').trim() ||
+      'Default Vendor';
+
+    const normalizeKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const pickField = (row, aliases) => {
+      for (const [k, v] of Object.entries(row)) {
+        if (aliases.includes(normalizeKey(k))) return v;
+      }
+      return '';
+    };
+    const parseNum = (v) => {
+      const n = Number(String(v ?? '').replace(/,/g, '').trim());
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    const recordsToInsert = [];
+    for (const row of rows) {
+      const vendorName =
+        String(pickField(row, ['vendorname', 'vendor', 'partnername', 'partner']) || fallbackVendor).trim();
+      const cityName = String(pickField(row, ['cityname', 'city', 'location']) || '').trim();
+      const vehicleCategory = String(
+        pickField(row, ['vehiclecategory', 'category', 'vehicle', 'carcategory']) || 'Sedan'
+      ).trim();
+      const serviceType = String(
+        pickField(row, ['servicetype', 'service', 'package', 'dutytype']) || 'Transfer 08/80'
+      ).trim();
+      const baseRate = parseNum(pickField(row, ['baserate', 'rate', 'amount', 'price']));
+      const extraKmRate = parseNum(pickField(row, ['extrakmrate', 'extrakm', 'kmrate']));
+      const extraHourRate = parseNum(pickField(row, ['extrahourrate', 'extrahour', 'extrahours', 'hourrate']));
+      const notes = String(pickField(row, ['notes', 'remarks', 'note']) || '').trim();
+
+      if (!cityName) continue;
+      recordsToInsert.push({
+        id: genCode('VND'),
+        vendorName,
+        cityName,
+        vehicleCategory,
+        serviceType,
+        baseRate,
+        extraKmRate,
+        extraHourRate,
+        notes,
+      });
+    }
+
+    if (recordsToInsert.length === 0) {
+      return res.status(400).json({
+        error: 'No valid rows found. Ensure your file has at least a City column (plus optional Vendor Name, Vehicle Category, Service Type, Base Rate, Extra KM, Extra Hour, Notes).',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbTransaction(async (tx) => {
+      for (const rec of recordsToInsert) {
+        await tx.run(
+          `INSERT INTO vendor_rates (
+            id, vendorName, cityName, vehicleCategory, serviceType,
+            baseRate, extraKmRate, extraHourRate, notes, updatedBy, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            rec.id,
+            rec.vendorName,
+            rec.cityName,
+            rec.vehicleCategory,
+            rec.serviceType,
+            rec.baseRate,
+            rec.extraKmRate,
+            rec.extraHourRate,
+            rec.notes,
+            req.admin.username,
+            nowIso,
+          ]
+        );
+      }
+    });
+
+    res.status(201).json({
+      importedCount: recordsToInsert.length,
+      skippedCount: rows.length - recordsToInsert.length,
+    });
   }));
 
   router.post('/rates/calculate', asyncHandler(async (req, res) => {

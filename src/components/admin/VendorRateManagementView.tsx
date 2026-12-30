@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Download, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { api } from '../../services/api';
 import { CityWithRates, VendorRateRecord } from '../../types';
 import { Modal } from '../ui/Modal';
@@ -25,6 +25,12 @@ export const VendorRateManagementView: React.FC<VendorRateManagementViewProps> =
   const [extraHourRate, setExtraHourRate] = useState(0);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Import modal
+  const [importOpen, setImportOpen] = useState(false);
+  const [importVendorName, setImportVendorName] = useState('');
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const loadRates = async () => {
     setLoading(true);
@@ -110,6 +116,53 @@ export const VendorRateManagementView: React.FC<VendorRateManagementViewProps> =
     }
   };
 
+  const handleDownloadTemplate = () => {
+    const csv = [
+      'Vendor Name,City,Vehicle Category,Service Type,Base Rate,Extra KM Rate,Extra Hour Rate,Notes',
+      'Carinn Fleet Partner,Mumbai,Sedan,Transfer 08/80,2500,18,250,Toll & parking extra',
+      'Carinn Fleet Partner,Pune,Innova Crysta,Transfer 08/80,3800,24,350,',
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vendor-rates-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!importFile) {
+      setBanner({ type: 'err', text: 'Please select an Excel (.xlsx, .xls) or CSV file.' });
+      return;
+    }
+    setImporting(true);
+    setBanner(null);
+    try {
+      const buf = await importFile.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      const base64 = btoa(binary);
+      const res = await api.v2ImportVendorRates(base64, importFile.name, importVendorName.trim());
+      setBanner({
+        type: 'ok',
+        text: `Imported ${res.importedCount} vendor rate(s)${
+          res.skippedCount > 0 ? ` (${res.skippedCount} skipped)` : ''
+        }.`,
+      });
+      setImportOpen(false);
+      setImportFile(null);
+      setImportVendorName('');
+      await loadRates();
+    } catch (err) {
+      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Import failed' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -121,14 +174,24 @@ export const VendorRateManagementView: React.FC<VendorRateManagementViewProps> =
             Manage city-wise fleet partner & vendor tariffs for Sedan, SUV, and Innova Crysta duties.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] text-xs font-semibold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Vendor Rate</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#E2D6C3] bg-white hover:bg-[#FAF6F0] text-[#211A14] text-xs font-semibold cursor-pointer"
+          >
+            <Upload className="w-4 h-4 text-[#C49A65]" />
+            <span>Import Excel / CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Vendor Rate</span>
+          </button>
+        </div>
       </div>
 
       {banner && (
@@ -354,6 +417,73 @@ export const VendorRateManagementView: React.FC<VendorRateManagementViewProps> =
               className="px-4 py-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white font-semibold cursor-pointer"
             >
               {saving ? 'Saving...' : 'Save Vendor Rate'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import Vendor Rates (Excel / CSV)"
+        size="md"
+      >
+        <form onSubmit={handleImportSubmit} className="space-y-4 text-xs">
+          <div className="p-3 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3] space-y-2">
+            <p className="text-slate-700">
+              Upload an <strong>.xlsx</strong>, <strong>.xls</strong>, or <strong>.csv</strong> file with columns:{' '}
+              <code>Vendor Name</code>, <code>City</code>, <code>Vehicle Category</code>,{' '}
+              <code>Service Type</code>, <code>Base Rate</code>, <code>Extra KM Rate</code>,{' '}
+              <code>Extra Hour Rate</code>, <code>Notes</code>.
+            </p>
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              className="inline-flex items-center gap-1.5 text-[#493323] font-semibold underline cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#C49A65]" />
+              <span>Download Sample CSV Template</span>
+            </button>
+          </div>
+
+          <label className="block">
+            <span className="font-semibold text-slate-600 block mb-1">
+              Default Vendor Name (used if column is missing)
+            </span>
+            <input
+              type="text"
+              placeholder="e.g. Carinn Fleet Partner"
+              value={importVendorName}
+              onChange={(e) => setImportVendorName(e.target.value)}
+              className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+            />
+          </label>
+
+          <label className="block">
+            <span className="font-semibold text-slate-600 block mb-1">Select Excel / CSV File *</span>
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              required
+              onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+              className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+            />
+          </label>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setImportOpen(false)}
+              className="px-4 py-2 rounded-xl border border-[#E2D6C3] font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={importing || !importFile}
+              className="px-4 py-2 rounded-xl bg-[#211A14] hover:bg-[#493323] disabled:opacity-50 text-white font-semibold cursor-pointer"
+            >
+              {importing ? 'Importing...' : 'Import Vendor Rates'}
             </button>
           </div>
         </form>
