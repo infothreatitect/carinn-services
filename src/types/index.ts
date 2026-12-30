@@ -156,6 +156,20 @@ export interface DriverDutySlipRecord {
   createdAt: string;
 }
 
+export interface VendorRateRecord {
+  id: string;
+  vendorName: string;
+  cityName: string;
+  vehicleCategory: string;
+  serviceType: string;
+  baseRate: number;
+  extraKmRate: number;
+  extraHourRate: number;
+  notes: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
 export interface CityRateRecord {
   id: string;
   cityId: string;
@@ -225,6 +239,20 @@ export interface QuotationRecord {
   status: 'Draft' | 'Sent' | 'Approved' | 'Rejected';
   createdBy: string;
   createdAt: string;
+}
+
+export interface VendorRateRecord {
+  id: string;
+  vendorName: string;
+  cityName: string;
+  vehicleCategory: string;
+  serviceType: string;
+  baseRate: number;
+  extraKmRate: number;
+  extraHourRate: number;
+  notes: string;
+  updatedBy: string;
+  updatedAt: string;
 }
 
 export interface ConfirmedBookingRecord {

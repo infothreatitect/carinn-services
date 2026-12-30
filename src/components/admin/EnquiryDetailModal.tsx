@@ -1344,7 +1344,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                       disabled={busy}
                       className="px-4 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white text-xs font-semibold cursor-pointer"
                     >
-                      Save Billing & Print PDF
+                      Save
                     </button>
                   </div>
                 </div>

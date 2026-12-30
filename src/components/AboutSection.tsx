@@ -18,14 +18,14 @@ export const AboutSection: React.FC = () => {
   return (
     <section id="about" className="py-20 sm:py-28 bg-[#FAF6F0]">
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Editorial Brand Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* Editorial Brand Card + Mission & Vision */}
           <motion.div
             initial={prefersReduced ? false : { opacity: 0, x: -24 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.65 }}
-            className="lg:col-span-5"
+            className="lg:col-span-5 space-y-4"
           >
             <div className="relative rounded-3xl bg-[#211A14] p-8 sm:p-10 text-[#FAF6F0] overflow-hidden shadow-2xl border border-[#C49A65]/30">
               <div className="absolute -right-14 -bottom-14 w-52 h-52 rounded-full bg-[#C49A65]/15 blur-2xl pointer-events-none" />
@@ -51,6 +51,27 @@ export const AboutSection: React.FC = () => {
                   <Building2 className="w-4 h-4 text-[#C49A65] shrink-0" />
                   <span>Sedan & SUV Fleet Solutions & Partnerships</span>
                 </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+              <div className="rounded-3xl bg-[#211A14] border border-[#C49A65]/30 p-6 text-[#FAF6F0] shadow-xl">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#C49A65] mb-2">
+                  Our Mission
+                </p>
+                <p className="text-sm text-[#FAF6F0]/85 leading-relaxed">
+                  {(settings as { mission?: string }).mission ||
+                    'To support busy professionals and partner businesses with punctual, well-kept vehicles and dependable service that keeps schedules on track.'}
+                </p>
+              </div>
+              <div className="rounded-3xl bg-[#211A14] border border-[#C49A65]/30 p-6 text-[#FAF6F0] shadow-xl">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#C49A65] mb-2">
+                  Our Vision
+                </p>
+                <p className="text-sm text-[#FAF6F0]/85 leading-relaxed">
+                  {(settings as { vision?: string }).vision ||
+                    'To Become the most trusted and preferred mobility partner, making every journey safer, simple and most convenient to everyone.'}
+                </p>
               </div>
             </div>
           </motion.div>
@@ -90,27 +111,6 @@ export const AboutSection: React.FC = () => {
                 </li>
               ))}
             </ul>
-
-            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-2xl bg-white/85 border border-[#C49A65]/30 p-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C49A65] mb-2">
-                  Our Mission
-                </p>
-                <p className="text-sm text-[#211A14] leading-relaxed">
-                  {(settings as { mission?: string }).mission ||
-                    'To support busy professionals and partner businesses with punctual, well-kept vehicles and dependable service that keeps schedules on track.'}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/85 border border-[#C49A65]/30 p-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C49A65] mb-2">
-                  Our Vision
-                </p>
-                <p className="text-sm text-[#211A14] leading-relaxed">
-                  {(settings as { vision?: string }).vision ||
-                    'To Become the most trusted and preferred mobility partner, making every journey safer, simple and most convenient to everyone.'}
-                </p>
-              </div>
-            </div>
 
             <div className="mt-8">
               <button

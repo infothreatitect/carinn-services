@@ -13,6 +13,7 @@ import {
   QuotationRecord,
   RateCalculationResult,
   Vehicle,
+  VendorRateRecord,
   WebsiteSettings,
 } from '../types';
 
@@ -280,6 +281,50 @@ export const api = {
         }
       >
     >('/api/admin/v2/billing-overview'),
+
+  // Vendor Rate Management
+  v2VendorRates: (search = '') => {
+    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+    return request<VendorRateRecord[]>(`/api/admin/v2/vendor-rates${qs}`);
+  },
+
+  v2CreateVendorRate: (payload: {
+    vendorName: string;
+    cityName: string;
+    vehicleCategory: string;
+    serviceType: string;
+    baseRate: number;
+    extraKmRate: number;
+    extraHourRate: number;
+    notes?: string;
+  }) =>
+    request<VendorRateRecord>('/api/admin/v2/vendor-rates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  v2UpdateVendorRate: (
+    id: string,
+    payload: {
+      vendorName: string;
+      cityName: string;
+      vehicleCategory: string;
+      serviceType: string;
+      baseRate: number;
+      extraKmRate: number;
+      extraHourRate: number;
+      notes?: string;
+    }
+  ) =>
+    request<VendorRateRecord>(`/api/admin/v2/vendor-rates/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  v2DeleteVendorRate: (id: string) =>
+    request<{ ok: boolean }>(`/api/admin/v2/vendor-rates/${id}`, {
+      method: 'DELETE',
+    }),
 
   v2ApplyPricing: (
     id: string,

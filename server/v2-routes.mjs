@@ -543,6 +543,87 @@ export function createV2Router(requireAdmin, asyncHandler) {
     res.json(items);
   }));
 
+  // VENDOR RATE MANAGEMENT
+  router.get('/vendor-rates', asyncHandler(async (req, res) => {
+    const search = String(req.query.search || '').trim();
+    if (search) {
+      const q = `%${search}%`;
+      const rows = await dbAll(
+        `SELECT * FROM vendor_rates
+         WHERE vendorName LIKE ? OR cityName LIKE ? OR vehicleCategory LIKE ? OR serviceType LIKE ?
+         ORDER BY vendorName ASC, cityName ASC`,
+        [q, q, q, q]
+      );
+      return res.json(rows);
+    }
+    const rows = await dbAll('SELECT * FROM vendor_rates ORDER BY vendorName ASC, cityName ASC');
+    res.json(rows);
+  }));
+
+  router.post('/vendor-rates', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const vendorName = String(b.vendorName || '').trim();
+    const cityName = String(b.cityName || '').trim();
+    const vehicleCategory = String(b.vehicleCategory || '').trim();
+    const serviceType = String(b.serviceType || '').trim();
+    if (!vendorName) return res.status(400).json({ error: 'Vendor name is required' });
+    if (!cityName) return res.status(400).json({ error: 'City name is required' });
+    if (!vehicleCategory) return res.status(400).json({ error: 'Vehicle category is required' });
+    if (!serviceType) return res.status(400).json({ error: 'Service type is required' });
+
+    const baseRate = Math.max(0, Number(b.baseRate) || 0);
+    const extraKmRate = Math.max(0, Number(b.extraKmRate) || 0);
+    const extraHourRate = Math.max(0, Number(b.extraHourRate) || 0);
+    const notes = String(b.notes || '').trim();
+    const id = genCode('VND');
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `INSERT INTO vendor_rates (
+        id, vendorName, cityName, vehicleCategory, serviceType,
+        baseRate, extraKmRate, extraHourRate, notes, updatedBy, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, vendorName, cityName, vehicleCategory, serviceType, baseRate, extraKmRate, extraHourRate, notes, req.admin.username, nowIso]
+    );
+    const created = await dbGet('SELECT * FROM vendor_rates WHERE id = ?', [id]);
+    res.status(201).json(created);
+  }));
+
+  router.put('/vendor-rates/:id', asyncHandler(async (req, res) => {
+    const existing = await dbGet('SELECT * FROM vendor_rates WHERE id = ?', [req.params.id]);
+    if (!existing) return res.status(404).json({ error: 'Vendor rate not found' });
+
+    const b = req.body || {};
+    const vendorName = String(b.vendorName ?? existing.vendorName).trim();
+    const cityName = String(b.cityName ?? existing.cityName).trim();
+    const vehicleCategory = String(b.vehicleCategory ?? existing.vehicleCategory).trim();
+    const serviceType = String(b.serviceType ?? existing.serviceType).trim();
+    if (!vendorName || !cityName || !vehicleCategory || !serviceType) {
+      return res.status(400).json({ error: 'Vendor name, city, vehicle category, and service type are required' });
+    }
+    const baseRate = Math.max(0, Number(b.baseRate ?? existing.baseRate) || 0);
+    const extraKmRate = Math.max(0, Number(b.extraKmRate ?? existing.extraKmRate) || 0);
+    const extraHourRate = Math.max(0, Number(b.extraHourRate ?? existing.extraHourRate) || 0);
+    const notes = String(b.notes ?? existing.notes ?? '').trim();
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `UPDATE vendor_rates
+       SET vendorName = ?, cityName = ?, vehicleCategory = ?, serviceType = ?,
+           baseRate = ?, extraKmRate = ?, extraHourRate = ?, notes = ?, updatedBy = ?, updatedAt = ?
+       WHERE id = ?`,
+      [vendorName, cityName, vehicleCategory, serviceType, baseRate, extraKmRate, extraHourRate, notes, req.admin.username, nowIso, req.params.id]
+    );
+    const updated = await dbGet('SELECT * FROM vendor_rates WHERE id = ?', [req.params.id]);
+    res.json(updated);
+  }));
+
+  router.delete('/vendor-rates/:id', asyncHandler(async (req, res) => {
+    const result = await dbRun('DELETE FROM vendor_rates WHERE id = ?', [req.params.id]);
+    if (result.changes === 0) return res.status(404).json({ error: 'Vendor rate not found' });
+    res.json({ ok: true });
+  }));
+
   // WORKFLOW STATUS & NOTES UPDATE
   router.patch('/enquiries/:id/workflow', asyncHandler(async (req, res) => {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
@@ -674,6 +755,87 @@ export function createV2Router(requireAdmin, asyncHandler) {
     }));
 
     res.json(items);
+  }));
+
+  // VENDOR RATE MANAGEMENT
+  router.get('/vendor-rates', asyncHandler(async (req, res) => {
+    const search = String(req.query.search || '').trim();
+    if (search) {
+      const q = `%${search}%`;
+      const rows = await dbAll(
+        `SELECT * FROM vendor_rates
+         WHERE vendorName LIKE ? OR cityName LIKE ? OR vehicleCategory LIKE ? OR serviceType LIKE ?
+         ORDER BY vendorName ASC, cityName ASC`,
+        [q, q, q, q]
+      );
+      return res.json(rows);
+    }
+    const rows = await dbAll('SELECT * FROM vendor_rates ORDER BY vendorName ASC, cityName ASC');
+    res.json(rows);
+  }));
+
+  router.post('/vendor-rates', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const vendorName = String(b.vendorName || '').trim();
+    const cityName = String(b.cityName || '').trim();
+    const vehicleCategory = String(b.vehicleCategory || '').trim();
+    const serviceType = String(b.serviceType || '').trim();
+    if (!vendorName) return res.status(400).json({ error: 'Vendor name is required' });
+    if (!cityName) return res.status(400).json({ error: 'City name is required' });
+    if (!vehicleCategory) return res.status(400).json({ error: 'Vehicle category is required' });
+    if (!serviceType) return res.status(400).json({ error: 'Service type is required' });
+
+    const baseRate = Math.max(0, Number(b.baseRate) || 0);
+    const extraKmRate = Math.max(0, Number(b.extraKmRate) || 0);
+    const extraHourRate = Math.max(0, Number(b.extraHourRate) || 0);
+    const notes = String(b.notes || '').trim();
+    const id = genCode('VND');
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `INSERT INTO vendor_rates (
+        id, vendorName, cityName, vehicleCategory, serviceType,
+        baseRate, extraKmRate, extraHourRate, notes, updatedBy, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, vendorName, cityName, vehicleCategory, serviceType, baseRate, extraKmRate, extraHourRate, notes, req.admin.username, nowIso]
+    );
+    const created = await dbGet('SELECT * FROM vendor_rates WHERE id = ?', [id]);
+    res.status(201).json(created);
+  }));
+
+  router.put('/vendor-rates/:id', asyncHandler(async (req, res) => {
+    const existing = await dbGet('SELECT * FROM vendor_rates WHERE id = ?', [req.params.id]);
+    if (!existing) return res.status(404).json({ error: 'Vendor rate not found' });
+
+    const b = req.body || {};
+    const vendorName = String(b.vendorName ?? existing.vendorName).trim();
+    const cityName = String(b.cityName ?? existing.cityName).trim();
+    const vehicleCategory = String(b.vehicleCategory ?? existing.vehicleCategory).trim();
+    const serviceType = String(b.serviceType ?? existing.serviceType).trim();
+    if (!vendorName || !cityName || !vehicleCategory || !serviceType) {
+      return res.status(400).json({ error: 'Vendor name, city, vehicle category, and service type are required' });
+    }
+    const baseRate = Math.max(0, Number(b.baseRate ?? existing.baseRate) || 0);
+    const extraKmRate = Math.max(0, Number(b.extraKmRate ?? existing.extraKmRate) || 0);
+    const extraHourRate = Math.max(0, Number(b.extraHourRate ?? existing.extraHourRate) || 0);
+    const notes = String(b.notes ?? existing.notes ?? '').trim();
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `UPDATE vendor_rates
+       SET vendorName = ?, cityName = ?, vehicleCategory = ?, serviceType = ?,
+           baseRate = ?, extraKmRate = ?, extraHourRate = ?, notes = ?, updatedBy = ?, updatedAt = ?
+       WHERE id = ?`,
+      [vendorName, cityName, vehicleCategory, serviceType, baseRate, extraKmRate, extraHourRate, notes, req.admin.username, nowIso, req.params.id]
+    );
+    const updated = await dbGet('SELECT * FROM vendor_rates WHERE id = ?', [req.params.id]);
+    res.json(updated);
+  }));
+
+  router.delete('/vendor-rates/:id', asyncHandler(async (req, res) => {
+    const result = await dbRun('DELETE FROM vendor_rates WHERE id = ?', [req.params.id]);
+    if (result.changes === 0) return res.status(404).json({ error: 'Vendor rate not found' });
+    res.json({ ok: true });
   }));
 
   router.post('/rates/calculate', asyncHandler(async (req, res) => {

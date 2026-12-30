@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BarChart3,
   Bell,
+  Building2,
   Calculator,
   Car,
   CheckCircle2,
@@ -36,6 +37,7 @@ import {
 import { Modal } from '../ui/Modal';
 import { EnquiryDetailModal } from './EnquiryDetailModal';
 import { RateManagementView } from './RateManagementView';
+import { VendorRateManagementView } from './VendorRateManagementView';
 import { QuotationsView } from './QuotationsView';
 import { exportEnquiriesToCsv } from '../../utils/quotationPdf';
 
@@ -46,6 +48,7 @@ type AdminSection =
   | 'customers'
   | 'vehicles'
   | 'rates'
+  | 'vendor-rates'
   | 'reports'
   | 'notifications'
   | 'settings';
@@ -511,6 +514,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'vehicles', label: 'Vehicle Management', icon: Car },
     { id: 'rates', label: 'Rate Management', icon: Calculator },
+    { id: 'vendor-rates', label: 'Vendor Rates', icon: Building2 },
     { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -1270,6 +1274,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
 
         {/* 5. RATE MANAGEMENT */}
         {section === 'rates' && <RateManagementView />}
+
+        {section === 'vendor-rates' && <VendorRateManagementView cities={cities} />}
 
         {/* 6. REPORTS & ANALYTICS */}
         {section === 'reports' && (

@@ -343,6 +343,20 @@ export function initDatabase() {
         createdBy TEXT NOT NULL,
         createdAt TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS vendor_rates (
+        id TEXT PRIMARY KEY,
+        vendorName TEXT NOT NULL,
+        cityName TEXT NOT NULL,
+        vehicleCategory TEXT NOT NULL,
+        serviceType TEXT NOT NULL,
+        baseRate REAL NOT NULL DEFAULT 0,
+        extraKmRate REAL NOT NULL DEFAULT 0,
+        extraHourRate REAL NOT NULL DEFAULT 0,
+        notes TEXT,
+        updatedBy TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      );
     `);
 
     try {
