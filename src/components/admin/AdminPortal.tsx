@@ -531,18 +531,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#211A14] flex flex-col lg:flex-row">
-      {/* Obsidian SaaS Sidebar — Compact Icon Rail with Auto-Hide / Hover Expand */}
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#FAF6F0] text-[#211A14] flex flex-col lg:flex-row">
+      {/* Obsidian SaaS Sidebar — Fixed Non-Scrolling Icon Rail with Auto-Hide / Hover Expand */}
       <aside
         onMouseEnter={() => setSidebarHovered(true)}
         onMouseLeave={() => setSidebarHovered(false)}
-        className={`bg-[#211A14] text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 transition-all duration-200 ${
-          isSidebarExpanded ? 'lg:w-72 p-5' : 'lg:w-20 p-3 lg:py-5 lg:px-3'
+        className={`bg-[#211A14] text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 lg:h-screen lg:sticky lg:top-0 lg:overflow-hidden transition-all duration-200 ${
+          isSidebarExpanded ? 'lg:w-72 p-4 lg:p-5' : 'lg:w-20 p-3 lg:py-4 lg:px-3'
         }`}
       >
         <div>
           <div
-            className={`flex items-center pb-4 border-b border-white/10 ${
+            className={`flex items-center pb-3 border-b border-white/10 ${
               isSidebarExpanded ? 'justify-between gap-2' : 'lg:justify-center justify-between gap-2'
             }`}
           >
@@ -593,7 +593,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
             </p>
           )}
 
-          <nav className="mt-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
+          <nav className="mt-2.5 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
@@ -609,8 +609,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                   }}
                   className={`flex items-center rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     isSidebarExpanded
-                      ? 'gap-3 px-3.5 py-2.5'
-                      : 'lg:justify-center lg:px-0 lg:py-2.5 gap-2 px-3 py-2'
+                      ? 'gap-3 px-3.5 py-2'
+                      : 'lg:justify-center lg:px-0 lg:py-2 gap-2 px-3 py-2'
                   } ${
                     active
                       ? 'bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold shadow-sm'
@@ -625,7 +625,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
           </nav>
         </div>
 
-        <div className="mt-4 lg:mt-6 space-y-2 pt-4 border-t border-white/10">
+        <div className="mt-3 lg:mt-4 space-y-2 pt-3 border-t border-white/10">
           <button
             type="button"
             title={`Sign Out (${adminUser})`}
@@ -654,7 +654,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-5 sm:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-5 sm:p-8 overflow-y-auto lg:h-screen">
         {/* 1. DASHBOARD */}
         {section === 'dashboard' && (
           <div className="space-y-6">
