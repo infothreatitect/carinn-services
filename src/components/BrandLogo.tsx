@@ -9,7 +9,7 @@ interface BrandLogoProps {
 }
 
 const SIZE_MAP = {
-  sm: 'h-10 w-10',
+  sm: 'h-9 w-9',
   md: 'h-12 w-12',
   lg: 'h-16 w-16',
   xl: 'h-28 w-28',
@@ -22,9 +22,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   className = '',
 }) => {
   const isDark = variant === 'dark';
+  const isSmall = size === 'sm';
 
   return (
-    <div className={`inline-flex items-center gap-2 sm:gap-3 select-none min-w-0 ${className}`}>
+    <div className={`inline-flex items-center ${isSmall ? 'gap-2' : 'gap-2 sm:gap-3'} select-none min-w-0 ${className}`}>
       <div
         className={`${SIZE_MAP[size]} shrink-0 rounded-full p-0.5 flex items-center justify-center overflow-hidden transition-transform duration-300 ${
           isDark
@@ -41,16 +42,20 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       {showWordmark && (
         <div className="flex flex-col leading-none min-w-0">
           <span
-            className={`font-display font-bold tracking-[0.08em] min-[375px]:tracking-[0.12em] sm:tracking-[0.16em] text-[11px] min-[375px]:text-xs sm:text-base whitespace-nowrap ${
-              isDark ? 'text-[#FAF6F0]' : 'text-[#211A14]'
-            }`}
+            className={`font-display font-bold whitespace-nowrap ${
+              isSmall
+                ? 'text-xs tracking-[0.08em]'
+                : 'tracking-[0.08em] min-[375px]:tracking-[0.12em] sm:tracking-[0.16em] text-[11px] min-[375px]:text-xs sm:text-base'
+            } ${isDark ? 'text-[#FAF6F0]' : 'text-[#211A14]'}`}
           >
             CARINN SERVICES
           </span>
           <span
-            className={`mt-1 text-[7.5px] min-[375px]:text-[8px] sm:text-[10px] tracking-[0.14em] min-[375px]:tracking-[0.18em] sm:tracking-[0.24em] font-medium uppercase whitespace-nowrap ${
-              isDark ? 'text-[#E9D3B3]' : 'text-[#817466]'
-            }`}
+            className={`mt-1 font-medium uppercase whitespace-nowrap ${
+              isSmall
+                ? 'text-[8px] tracking-[0.12em]'
+                : 'text-[7.5px] min-[375px]:text-[8px] sm:text-[10px] tracking-[0.14em] min-[375px]:tracking-[0.18em] sm:tracking-[0.24em]'
+            } ${isDark ? 'text-[#E9D3B3]' : 'text-[#817466]'}`}
           >
             CARE FOR EVERY RIDE
           </span>
