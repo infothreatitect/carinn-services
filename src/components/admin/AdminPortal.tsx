@@ -11,6 +11,8 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -95,6 +97,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   // Navigation
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [bookingSubTab, setBookingSubTab] = useState<BookingSubTab>('all');
+  const [sidebarVisible, setSidebarVisible] = useState(true);
 
   // Dashboard V2 state
   const [dashFrom, setDashFrom] = useState('');
@@ -493,60 +496,89 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   return (
     <div className="min-h-screen bg-[#FAF6F0] text-[#211A14] flex flex-col lg:flex-row">
       {/* Obsidian SaaS Sidebar */}
-      <aside className="lg:w-72 bg-[#211A14] text-white p-5 flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10">
-        <div>
-          <div className="flex items-center justify-between gap-2 pb-5 border-b border-white/10">
-            <BrandLogo variant="dark" size="sm" showWordmark />
+      {sidebarVisible && (
+        <aside className="lg:w-72 bg-[#211A14] text-white p-5 flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10">
+          <div>
+            <div className="flex items-center justify-between gap-2 pb-5 border-b border-white/10">
+              <BrandLogo variant="dark" size="sm" showWordmark />
+              <button
+                type="button"
+                onClick={() => setSidebarVisible(false)}
+                title="Hide sidebar"
+                aria-label="Hide sidebar"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#E9D3B3] hover:text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                <PanelLeftClose className="w-4 h-4 text-[#C49A65]" />
+                <span className="hidden sm:inline">Hide</span>
+              </button>
+            </div>
+            <p className="mt-4 px-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
+              Admin Panel V2 · Turso
+            </p>
+
+            <nav className="mt-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold shadow-sm'
+                        : 'text-white/75 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <p className="mt-4 px-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
-            Admin Panel V2 · Turso
-          </p>
 
-          <nav className="mt-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSection(item.id)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold shadow-sm'
-                      : 'text-white/75 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="mt-6 space-y-2 pt-4 border-t border-white/10">
-          <button
-            type="button"
-            onClick={logoutAdmin}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xs font-semibold cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 text-[#C49A65]" />
-            <span>Sign Out ({adminUser})</span>
-          </button>
-          <button
-            type="button"
-            onClick={onExit}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/20 text-white/80 hover:bg-white/10 text-xs font-semibold cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Website</span>
-          </button>
-        </div>
-      </aside>
+          <div className="mt-6 space-y-2 pt-4 border-t border-white/10">
+            <button
+              type="button"
+              onClick={logoutAdmin}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xs font-semibold cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 text-[#C49A65]" />
+              <span>Sign Out ({adminUser})</span>
+            </button>
+            <button
+              type="button"
+              onClick={onExit}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/20 text-white/80 hover:bg-white/10 text-xs font-semibold cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Website</span>
+            </button>
+          </div>
+        </aside>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 p-5 sm:p-8 overflow-y-auto">
+        {!sidebarVisible && (
+          <div className="mb-5 flex items-center justify-between gap-3 pb-3 border-b border-[#E2D6C3]">
+            <button
+              type="button"
+              onClick={() => setSidebarVisible(true)}
+              title="Show sidebar"
+              aria-label="Show sidebar"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <PanelLeftOpen className="w-4 h-4 text-[#C49A65]" />
+              <span>Show Sidebar</span>
+            </button>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#817466]">
+              {navItems.find((n) => n.id === section)?.label}
+            </span>
+          </div>
+        )}
         {/* 1. DASHBOARD */}
         {section === 'dashboard' && (
           <div className="space-y-6">
