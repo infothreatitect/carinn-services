@@ -96,7 +96,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   // Navigation
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [bookingSubTab, setBookingSubTab] = useState<BookingSubTab>('all');
-  const [sidebarVisible, setSidebarVisible] = useState(true);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const isSidebarExpanded = sidebarPinned || sidebarHovered;
 
   // Dashboard V2 state
   const [dashFrom, setDashFrom] = useState('');
@@ -497,92 +499,129 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] text-[#211A14] flex flex-col lg:flex-row">
-      {/* Obsidian SaaS Sidebar */}
-      {sidebarVisible && (
-        <aside className="lg:w-72 bg-[#211A14] text-white p-5 flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10">
-          <div>
-            <div className="flex items-center justify-between gap-2 pb-5 border-b border-white/10">
-              <BrandLogo variant="dark" size="sm" showWordmark />
-            </div>
-            <div className="mt-4 px-2 flex items-center justify-between gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
-                Admin Panel V2 · Turso
-              </p>
+      {/* Obsidian SaaS Sidebar — Compact Icon Rail with Auto-Hide / Hover Expand */}
+      <aside
+        onMouseEnter={() => setSidebarHovered(true)}
+        onMouseLeave={() => setSidebarHovered(false)}
+        className={`bg-[#211A14] text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 transition-all duration-200 ${
+          isSidebarExpanded ? 'lg:w-72 p-5' : 'lg:w-20 p-3 lg:py-5 lg:px-3'
+        }`}
+      >
+        <div>
+          <div
+            className={`flex items-center pb-4 border-b border-white/10 ${
+              isSidebarExpanded ? 'justify-between gap-2' : 'lg:justify-center justify-between gap-2'
+            }`}
+          >
+            <BrandLogo variant="dark" size="sm" showWordmark={isSidebarExpanded} />
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarPinned((prev) => !prev);
+                setSidebarHovered(false);
+              }}
+              title={sidebarPinned ? 'Enable Auto-Hide (Icons)' : 'Pin Sidebar Open'}
+              aria-label={sidebarPinned ? 'Enable Auto-Hide (Icons)' : 'Pin Sidebar Open'}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#E9D3B3] hover:text-white text-[10px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                !isSidebarExpanded ? 'lg:hidden' : ''
+              }`}
+            >
+              {sidebarPinned ? (
+                <>
+                  <PanelLeftClose className="w-3.5 h-3.5 text-[#C49A65]" />
+                  <span>Auto-Hide</span>
+                </>
+              ) : (
+                <>
+                  <PanelLeftOpen className="w-3.5 h-3.5 text-[#C49A65]" />
+                  <span>Pin</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {!isSidebarExpanded && (
+            <div className="hidden lg:flex justify-center mt-3">
               <button
                 type="button"
-                onClick={() => setSidebarVisible(false)}
-                title="Hide sidebar"
-                aria-label="Hide sidebar"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#E9D3B3] hover:text-white text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
+                onClick={() => setSidebarPinned(true)}
+                title="Pin Sidebar Open"
+                aria-label="Pin Sidebar Open"
+                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-[#C49A65] transition-colors cursor-pointer"
               >
-                <PanelLeftClose className="w-3.5 h-3.5 text-[#C49A65]" />
-                <span>Hide</span>
+                <PanelLeftOpen className="w-4 h-4" />
               </button>
             </div>
+          )}
 
-            <nav className="mt-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSection(item.id)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold shadow-sm'
-                        : 'text-white/75 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+          {isSidebarExpanded && (
+            <p className="mt-4 px-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
+              Admin Panel V2 · Turso
+            </p>
+          )}
 
-          <div className="mt-6 space-y-2 pt-4 border-t border-white/10">
-            <button
-              type="button"
-              onClick={logoutAdmin}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xs font-semibold cursor-pointer"
-            >
-              <LogOut className="w-4 h-4 text-[#C49A65]" />
-              <span>Sign Out ({adminUser})</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExit}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/20 text-white/80 hover:bg-white/10 text-xs font-semibold cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Website</span>
-            </button>
-          </div>
-        </aside>
-      )}
+          <nav className="mt-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.label}
+                  aria-label={item.label}
+                  onClick={() => {
+                    setSection(item.id);
+                    if (!sidebarPinned) setSidebarHovered(false);
+                  }}
+                  className={`flex items-center rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    isSidebarExpanded
+                      ? 'gap-3 px-3.5 py-2.5'
+                      : 'lg:justify-center lg:px-0 lg:py-2.5 gap-2 px-3 py-2'
+                  } ${
+                    active
+                      ? 'bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold shadow-sm'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {isSidebarExpanded && <span>{item.label}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="mt-4 lg:mt-6 space-y-2 pt-4 border-t border-white/10">
+          <button
+            type="button"
+            title={`Sign Out (${adminUser})`}
+            aria-label={`Sign Out (${adminUser})`}
+            onClick={logoutAdmin}
+            className={`w-full inline-flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 text-xs font-semibold cursor-pointer ${
+              isSidebarExpanded ? 'gap-2 px-4 py-2.5' : 'p-2.5'
+            }`}
+          >
+            <LogOut className="w-4 h-4 text-[#C49A65] shrink-0" />
+            {isSidebarExpanded && <span>Sign Out ({adminUser})</span>}
+          </button>
+          <button
+            type="button"
+            title="Back to Website"
+            aria-label="Back to Website"
+            onClick={onExit}
+            className={`w-full inline-flex items-center justify-center rounded-xl border border-white/20 text-white/80 hover:bg-white/10 text-xs font-semibold cursor-pointer ${
+              isSidebarExpanded ? 'gap-2 px-4 py-2.5' : 'p-2.5'
+            }`}
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            {isSidebarExpanded && <span>Back to Website</span>}
+          </button>
+        </div>
+      </aside>
 
       {/* Main Content */}
       <main className="flex-1 p-5 sm:p-8 overflow-y-auto">
-        {!sidebarVisible && (
-          <div className="mb-5 flex items-center justify-between gap-3 pb-3 border-b border-[#E2D6C3]">
-            <button
-              type="button"
-              onClick={() => setSidebarVisible(true)}
-              title="Show sidebar"
-              aria-label="Show sidebar"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-            >
-              <PanelLeftOpen className="w-4 h-4 text-[#C49A65]" />
-              <span>Show Sidebar</span>
-            </button>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#817466]">
-              {navItems.find((n) => n.id === section)?.label}
-            </span>
-          </div>
-        )}
         {/* 1. DASHBOARD */}
         {section === 'dashboard' && (
           <div className="space-y-6">
