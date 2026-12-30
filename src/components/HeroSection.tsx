@@ -190,17 +190,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
       </motion.div>
 
       {/* Compact Frosted-Glass Horizontal Booking Search Panel anchored at bottom of Hero */}
-      <div className="relative z-20 max-w-6xl mx-auto w-full px-4 sm:px-6 -mb-8 sm:-mb-10">
+      <div className="relative z-20 max-w-5xl mx-auto w-full px-4 sm:px-6 -mb-7 sm:-mb-9">
         <motion.form
           onSubmit={handleSearchRide}
-          initial={prefersReduced ? false : { opacity: 0, y: 24 }}
+          initial={prefersReduced ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="glass-ivory rounded-2xl p-3 sm:p-3.5 lg:p-4 shadow-[0_20px_50px_-15px_rgba(33,26,20,0.35)]"
+          className="glass-ivory rounded-2xl p-2.5 sm:p-3 shadow-[0_18px_45px_-12px_rgba(33,26,20,0.35)]"
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-2.5 items-end">
             <label className="flex flex-col gap-1 min-w-0">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#493323] flex items-center gap-1 whitespace-nowrap">
                 <MapPin className="w-3 h-3 text-[#C49A65] shrink-0" />
                 Pickup Location
               </span>
@@ -209,12 +209,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 placeholder="City or airport"
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
-                className="w-full h-[38px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3 text-xs sm:text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[34px] rounded-lg bg-white/85 border border-[#C49A65]/30 px-2.5 text-xs text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1 min-w-0">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#493323] flex items-center gap-1 whitespace-nowrap">
                 <Navigation className="w-3 h-3 text-[#C49A65] shrink-0" />
                 Drop Location
               </span>
@@ -223,12 +223,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 placeholder="Drop city or venue"
                 value={dropLocation}
                 onChange={(e) => setDropLocation(e.target.value)}
-                className="w-full h-[38px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3 text-xs sm:text-sm text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[34px] rounded-lg bg-white/85 border border-[#C49A65]/30 px-2.5 text-xs text-[#211A14] placeholder:text-[#817466]/70 focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1 min-w-0">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#493323] flex items-center gap-1 whitespace-nowrap">
                 <Calendar className="w-3 h-3 text-[#C49A65] shrink-0" />
                 Pickup Date
               </span>
@@ -239,12 +239,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 value={pickupDate}
                 onClick={() => openNativePicker(dateInputRef.current)}
                 onChange={(e) => setPickupDate(e.target.value)}
-                className="w-full h-[38px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3 text-xs sm:text-sm text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[34px] rounded-lg bg-white/85 border border-[#C49A65]/30 px-2.5 text-xs text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1 min-w-0">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#493323] flex items-center gap-1 whitespace-nowrap">
                 <Clock className="w-3 h-3 text-[#C49A65] shrink-0" />
                 Pickup Time
               </span>
@@ -254,12 +254,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 value={pickupTime}
                 onClick={() => openNativePicker(timeInputRef.current)}
                 onChange={(e) => setPickupTime(e.target.value)}
-                className="w-full h-[38px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3 text-xs sm:text-sm text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[34px] rounded-lg bg-white/85 border border-[#C49A65]/30 px-2.5 text-xs text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
             <label className="flex flex-col gap-1 min-w-0">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#493323] flex items-center gap-1 whitespace-nowrap">
                 <Compass className="w-3 h-3 text-[#C49A65] shrink-0" />
                 Journey Type
               </span>
@@ -267,7 +267,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 <select
                   value={journeyType}
                   onChange={(e) => setJourneyType(e.target.value as JourneyType)}
-                  className="w-full h-[38px] appearance-none rounded-xl bg-white/85 border border-[#C49A65]/30 pl-3 pr-8 text-xs sm:text-sm text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                  className="w-full h-[34px] appearance-none rounded-lg bg-white/85 border border-[#C49A65]/30 pl-2.5 pr-7 text-xs text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
                 >
                   {JOURNEY_TYPES.map((type) => (
                     <option key={type} value={type}>
@@ -275,7 +275,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#817466] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#817466] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
               </div>
             </label>
 
@@ -283,7 +283,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
               type="submit"
               whileHover={prefersReduced ? undefined : { scale: 1.02 }}
               whileTap={prefersReduced ? undefined : { scale: 0.98 }}
-              className="gold-glow-btn w-full h-[38px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-xs sm:text-sm px-4 cursor-pointer transition-colors whitespace-nowrap"
+              className="gold-glow-btn w-full h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#211A14] hover:bg-[#493323] text-[#FAF6F0] font-semibold text-xs px-3.5 cursor-pointer transition-colors whitespace-nowrap"
             >
               <Search className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
               <span>Search Ride</span>
