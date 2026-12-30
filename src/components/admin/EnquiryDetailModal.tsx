@@ -8,6 +8,7 @@ import {
   Clock,
   Eye,
   FileText,
+  Printer,
   Receipt,
   Trash2,
   Upload,
@@ -15,9 +16,10 @@ import {
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { api } from '../../services/api';
+import { INITIAL_SETTINGS } from '../../data/brandData';
 import { resolveCityFromLocations } from '../../data/excelRates';
+import { downloadBillingInvoicePdf } from '../../utils/quotationPdf';
 import {
-  AssignmentType,
   BookingBillingRecord,
   CityWithRates,
   ConfirmedBookingRecord,
@@ -25,6 +27,7 @@ import {
   EnquiryV2,
   QuotationRecord,
   RateCalculationResult,
+  WebsiteSettings,
   WorkflowStatus,
 } from '../../types';
 
@@ -33,6 +36,7 @@ interface EnquiryDetailModalProps {
   fallbackEnquiry?: EnquiryV2 | null;
   initialTab?: DetailTab;
   cities: CityWithRates[];
+  settings?: WebsiteSettings;
   onClose: () => void;
   onUpdated: () => void;
 }
@@ -40,7 +44,8 @@ interface EnquiryDetailModalProps {
 const WORKFLOW_STATUSES: WorkflowStatus[] = [
   'New',
   'Contacted',
-  'Clarification / Pending Confirmation',
+  'Quotation sent/pending',
+  'Confirm',
   'Approved',
   'Rejected',
 ];
@@ -62,6 +67,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   fallbackEnquiry = null,
   initialTab = 'workflow',
   cities,
+  settings = INITIAL_SETTINGS,
   onClose,
   onUpdated,
 }) => {
@@ -91,8 +97,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   const [internalNotes, setInternalNotes] = useState('');
   const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>('New');
 
-  // Driver & Vendor Assignment state
-  const [assignmentType, setAssignmentType] = useState<AssignmentType>('Assign Driver');
+  // Driver Assignment state
+  const [vendorName, setVendorName] = useState('');
   const [driverName, setDriverName] = useState('');
   const [driverMobile, setDriverMobile] = useState('');
   const [assignedVehicleModel, setAssignedVehicleModel] = useState('');
@@ -177,7 +183,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       setWorkflowStatus(data.enquiry.status);
       setInternalNotes(data.enquiry.internalNotes || '');
       setFollowUpDate(data.enquiry.followUpDate || '');
-      setAssignmentType(data.enquiry.assignmentType || 'Assign Driver');
+      setVendorName(data.enquiry.vendorName || '');
       setDriverName(data.enquiry.driverName || '');
       setDriverMobile(data.enquiry.driverMobile || '');
       setAssignedVehicleModel(data.enquiry.assignedVehicleModel || data.enquiry.vehicleName || '');
@@ -373,13 +379,14 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
     setActionMsg(null);
     try {
       await api.v2AssignDriverVendor(enquiry.id, {
-        assignmentType,
+        assignmentType: 'Assign Driver',
+        vendorName: vendorName.trim(),
         driverName: cleanDriver,
         driverMobile: cleanMobile,
         assignedVehicleModel: cleanModel,
         carRegistrationNumber: cleanReg,
       });
-      setActionMsg({ type: 'ok', text: `${assignmentType} saved successfully.` });
+      setActionMsg({ type: 'ok', text: 'Driver assignment saved successfully.' });
       await loadDetail(enquiry.id);
       onUpdated();
     } catch (err) {
@@ -400,7 +407,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
     setBusy(true);
     setActionMsg(null);
     try {
-      await api.v2SaveBilling(enquiry.id, {
+      const savedBilling = await api.v2SaveBilling(enquiry.id, {
         baseCharge,
         extraKmCharge,
         extraHourCharge,
@@ -412,7 +419,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
         paymentStatus,
         notes: billingNotes,
       });
-      setActionMsg({ type: 'ok', text: 'Billing & invoice details saved.' });
+      downloadBillingInvoicePdf(enquiry, savedBilling, dutySlips, settings);
+      setActionMsg({ type: 'ok', text: `Billing saved (${savedBilling.invoiceNumber}) & PDF downloaded.` });
       await loadDetail(enquiry.id);
       onUpdated();
     } catch (err) {
@@ -674,7 +682,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
               </p>
               {enquiry.driverName && (
                 <div className="pt-1.5 mt-1.5 border-t border-[#E2D6C3] text-[11px] text-[#211A14]">
-                  <span className="font-semibold text-emerald-700">{enquiry.assignmentType || 'Assigned'}:</span>{' '}
+                  <span className="font-semibold text-emerald-700">Assigned Driver:</span>{' '}
+                  {enquiry.vendorName ? `Vendor: ${enquiry.vendorName} · ` : ''}
                   {enquiry.driverName} ({enquiry.driverMobile}) · {enquiry.assignedVehicleModel} [
                   <span className="font-bold">{enquiry.carRegistrationNumber}</span>]
                 </div>
@@ -687,7 +696,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
             {(
               [
                 ['workflow', 'Workflow & Rates', ClipboardList],
-                ['assignment', 'Driver & Vendor Assignment', Car],
+                ['assignment', 'Driver Assignment', Car],
                 ['billing', 'Billing & Duty Slips', Receipt],
                 ['history', `Status & Follow-Up History (${history.length})`, Clock],
               ] as const
@@ -1018,7 +1027,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: DRIVER & VENDOR ASSIGNMENT */}
+          {/* TAB 2: DRIVER ASSIGNMENT */}
           {activeTab === 'assignment' && (
             <form
               onSubmit={handleSaveAssignment}
@@ -1028,36 +1037,33 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                 <div className="flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-[#C49A65]" />
                   <h4 className="font-display font-bold text-base text-[#211A14]">
-                    Driver & Vendor Assignment
+                    Driver Assignment
                   </h4>
-                </div>
-                <div className="inline-flex rounded-xl border border-[#E2D6C3] p-1 bg-[#FAF6F0]">
-                  {(['Assign Driver', 'Assign Vendor'] as const).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setAssignmentType(type)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                        assignmentType === type
-                          ? 'bg-[#211A14] text-[#FAF6F0]'
-                          : 'text-[#493323] hover:bg-white'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <label className="block sm:col-span-2">
+                  <span className="font-semibold text-slate-600 block mb-1">
+                    Vendor Name
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Enter vendor / fleet partner name (optional)"
+                    value={vendorName}
+                    onChange={(e) => setVendorName(e.target.value)}
+                    className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+                  />
+                </label>
+
                 <label className="block">
                   <span className="font-semibold text-slate-600 block mb-1">
-                    {assignmentType === 'Assign Vendor' ? 'Vendor / Driver Name *' : 'Driver Name *'}
+                    Driver Name *
                   </span>
                   <input
                     type="text"
                     required
-                    placeholder="Enter driver or vendor name"
+                    placeholder="Enter driver name"
                     value={driverName}
                     onChange={(e) => setDriverName(e.target.value)}
                     className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
@@ -1116,19 +1122,19 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 {enquiry.driverName ? (
                   <p className="text-xs text-emerald-700 font-semibold">
-                    Current: {enquiry.assignmentType || 'Assigned'} · {enquiry.driverName} (
-                    {enquiry.driverMobile}) · {enquiry.assignedVehicleModel} [
+                    Current: {enquiry.vendorName ? `Vendor: ${enquiry.vendorName} · ` : ''}
+                    {enquiry.driverName} ({enquiry.driverMobile}) · {enquiry.assignedVehicleModel} [
                     {enquiry.carRegistrationNumber}]
                   </p>
                 ) : (
-                  <p className="text-xs text-slate-500">No driver or vendor assigned yet.</p>
+                  <p className="text-xs text-slate-500">No driver assigned yet.</p>
                 )}
                 <button
                   type="submit"
                   disabled={busy}
                   className="px-4 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white text-xs font-semibold cursor-pointer"
                 >
-                  Save {assignmentType}
+                  Save Assign Driver
                 </button>
               </div>
             </form>
@@ -1322,13 +1328,25 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                       Invoice Total: ₹{calculatedInvoiceTotal.toLocaleString('en-IN')}
                     </p>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="px-4 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Save Billing
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {billing && (
+                      <button
+                        type="button"
+                        onClick={() => downloadBillingInvoicePdf(enquiry, billing, dutySlips, settings)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#C49A65] text-[#493323] hover:bg-[#C49A65]/15 text-xs font-semibold cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-[#C49A65]" />
+                        <span>Print / Save PDF</span>
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="px-4 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Save Billing & Print PDF
+                    </button>
+                  </div>
                 </div>
               </form>
               )}

@@ -371,6 +371,7 @@ export function initDatabase() {
       'confirmedBookingId TEXT',
       'customerId TEXT',
       'assignmentType TEXT',
+      'vendorName TEXT',
       'driverName TEXT',
       'driverMobile TEXT',
       'assignedVehicleModel TEXT',

@@ -11,8 +11,6 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Receipt,
   Search,
@@ -99,9 +97,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   // Navigation
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [bookingSubTab, setBookingSubTab] = useState<BookingSubTab>('all');
-  const [sidebarPinned, setSidebarPinned] = useState(false);
-  const [sidebarHovered, setSidebarHovered] = useState(false);
-  const isSidebarExpanded = sidebarPinned || sidebarHovered;
 
   // Dashboard V2 state
   const [dashFrom, setDashFrom] = useState('');
@@ -524,74 +519,25 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   const statusBadge = (st: string) => {
     const base = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1';
     if (st === 'Approved' || st === 'Confirmed') return `${base} bg-emerald-100 text-emerald-800`;
+    if (st === 'Confirm') return `${base} bg-teal-100 text-teal-800`;
     if (st === 'Contacted') return `${base} bg-blue-100 text-blue-800`;
-    if (st === 'Clarification / Pending Confirmation') return `${base} bg-amber-100 text-amber-800`;
+    if (st === 'Quotation sent/pending') return `${base} bg-amber-100 text-amber-800`;
     if (st === 'Rejected' || st === 'Cancelled') return `${base} bg-red-100 text-red-800`;
     return `${base} bg-slate-100 text-slate-700`;
   };
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#FAF6F0] text-[#211A14] flex flex-col lg:flex-row">
-      {/* Obsidian SaaS Sidebar — Fixed Non-Scrolling Icon Rail with Auto-Hide / Hover Expand */}
-      <aside
-        onMouseEnter={() => setSidebarHovered(true)}
-        onMouseLeave={() => setSidebarHovered(false)}
-        className={`bg-[#211A14] text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 lg:h-screen lg:sticky lg:top-0 lg:overflow-hidden transition-all duration-200 ${
-          isSidebarExpanded ? 'lg:w-72 p-4 lg:p-5' : 'lg:w-20 p-3 lg:py-4 lg:px-3'
-        }`}
-      >
+      {/* Obsidian SaaS Sidebar — Fixed Non-Scrolling Compact Sidebar (No Auto-Hide) */}
+      <aside className="bg-[#211A14] text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 lg:w-56 p-3.5 lg:h-screen lg:sticky lg:top-0 lg:overflow-hidden">
         <div>
-          <div
-            className={`flex items-center pb-3 border-b border-white/10 ${
-              isSidebarExpanded ? 'justify-between gap-2' : 'lg:justify-center justify-between gap-2'
-            }`}
-          >
-            <BrandLogo variant="dark" size="sm" showWordmark={isSidebarExpanded} />
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarPinned((prev) => !prev);
-                setSidebarHovered(false);
-              }}
-              title={sidebarPinned ? 'Enable Auto-Hide (Icons)' : 'Pin Sidebar Open'}
-              aria-label={sidebarPinned ? 'Enable Auto-Hide (Icons)' : 'Pin Sidebar Open'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#E9D3B3] hover:text-white text-[10px] font-semibold transition-colors cursor-pointer shrink-0 ${
-                !isSidebarExpanded ? 'lg:hidden' : ''
-              }`}
-            >
-              {sidebarPinned ? (
-                <>
-                  <PanelLeftClose className="w-3.5 h-3.5 text-[#C49A65]" />
-                  <span>Auto-Hide</span>
-                </>
-              ) : (
-                <>
-                  <PanelLeftOpen className="w-3.5 h-3.5 text-[#C49A65]" />
-                  <span>Pin</span>
-                </>
-              )}
-            </button>
+          <div className="flex items-center pb-3 border-b border-white/10 overflow-hidden">
+            <BrandLogo variant="dark" size="sm" showWordmark />
           </div>
 
-          {!isSidebarExpanded && (
-            <div className="hidden lg:flex justify-center mt-3">
-              <button
-                type="button"
-                onClick={() => setSidebarPinned(true)}
-                title="Pin Sidebar Open"
-                aria-label="Pin Sidebar Open"
-                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-[#C49A65] transition-colors cursor-pointer"
-              >
-                <PanelLeftOpen className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {isSidebarExpanded && (
-            <p className="mt-4 px-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
-              Admin Panel V2 · Turso
-            </p>
-          )}
+          <p className="mt-3 px-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C49A65]">
+            Admin Panel V2
+          </p>
 
           <nav className="mt-2.5 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
             {navItems.map((item) => {
@@ -603,22 +549,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                   type="button"
                   title={item.label}
                   aria-label={item.label}
-                  onClick={() => {
-                    setSection(item.id);
-                    if (!sidebarPinned) setSidebarHovered(false);
-                  }}
-                  className={`flex items-center rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    isSidebarExpanded
-                      ? 'gap-3 px-3.5 py-2'
-                      : 'lg:justify-center lg:px-0 lg:py-2 gap-2 px-3 py-2'
-                  } ${
+                  onClick={() => setSection(item.id)}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold shadow-sm'
                       : 'text-white/75 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  {isSidebarExpanded && <span>{item.label}</span>}
+                  <span>{item.label}</span>
                 </button>
               );
             })}
@@ -631,24 +570,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
             title={`Sign Out (${adminUser})`}
             aria-label={`Sign Out (${adminUser})`}
             onClick={logoutAdmin}
-            className={`w-full inline-flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 text-xs font-semibold cursor-pointer ${
-              isSidebarExpanded ? 'gap-2 px-4 py-2.5' : 'p-2.5'
-            }`}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xs font-semibold cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-[#C49A65] shrink-0" />
-            {isSidebarExpanded && <span>Sign Out ({adminUser})</span>}
+            <span>Sign Out ({adminUser})</span>
           </button>
           <button
             type="button"
             title="Back to Website"
             aria-label="Back to Website"
             onClick={onExit}
-            className={`w-full inline-flex items-center justify-center rounded-xl border border-white/20 text-white/80 hover:bg-white/10 text-xs font-semibold cursor-pointer ${
-              isSidebarExpanded ? 'gap-2 px-4 py-2.5' : 'p-2.5'
-            }`}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-white/20 text-white/80 hover:bg-white/10 text-xs font-semibold cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
-            {isSidebarExpanded && <span>Back to Website</span>}
+            <span>Back to Website</span>
           </button>
         </div>
       </aside>
@@ -1040,7 +975,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                     {[
                       'New',
                       'Contacted',
-                      'Clarification / Pending Confirmation',
+                      'Quotation sent/pending',
+                      'Confirm',
                       'Approved',
                       'Rejected',
                     ].map((s) => (
@@ -1734,6 +1670,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         }
         initialTab={selectedEnquiryInitialTab}
         cities={cities}
+        settings={settings}
         onClose={() => setSelectedEnquiryId(null)}
         onUpdated={() => {
           loadDashboard();

@@ -211,7 +211,8 @@ export const api = {
   v2AssignDriverVendor: (
     id: string,
     payload: {
-      assignmentType: 'Assign Driver' | 'Assign Vendor';
+      assignmentType?: 'Assign Driver';
+      vendorName?: string;
       driverName: string;
       driverMobile: string;
       assignedVehicleModel: string;

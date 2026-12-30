@@ -19,7 +19,8 @@ function normalizeMobile(mobile = '') {
 const WORKFLOW_STATUSES = [
   'New',
   'Contacted',
-  'Clarification / Pending Confirmation',
+  'Quotation sent/pending',
+  'Confirm',
   'Approved',
   'Rejected',
 ];
@@ -299,22 +300,21 @@ export function createV2Router(requireAdmin, asyncHandler) {
     res.status(201).json(created);
   }));
 
-  // DRIVER & VENDOR ASSIGNMENT
+  // DRIVER ASSIGNMENT
   router.patch('/enquiries/:id/assignment', asyncHandler(async (req, res) => {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     if (!enquiry) return res.status(404).json({ error: 'Enquiry not found' });
 
     const {
-      assignmentType,
+      vendorName = '',
       driverName = '',
       driverMobile = '',
       assignedVehicleModel = '',
       carRegistrationNumber = '',
     } = req.body || {};
 
-    if (!['Assign Driver', 'Assign Vendor'].includes(assignmentType)) {
-      return res.status(400).json({ error: 'Action selector must be Assign Driver or Assign Vendor' });
-    }
+    const assignmentType = 'Assign Driver';
+    const cleanVendorName = String(vendorName || '').trim();
     const cleanDriverName = String(driverName).trim();
     if (cleanDriverName.length < 2) {
       return res.status(400).json({ error: 'Driver name is required' });
@@ -337,11 +337,11 @@ export function createV2Router(requireAdmin, asyncHandler) {
     await dbTransaction(async (tx) => {
       await tx.run(
         `UPDATE bookings
-         SET assignmentType = ?, driverName = ?, driverMobile = ?,
+         SET assignmentType = ?, vendorName = ?, driverName = ?, driverMobile = ?,
              assignedVehicleModel = ?, carRegistrationNumber = ?,
              assignedAt = ?, assignedBy = ?
          WHERE id = ?`,
-        [assignmentType, cleanDriverName, cleanMobile, cleanModel, cleanReg, nowIso, req.admin.username, enquiry.id]
+        [assignmentType, cleanVendorName, cleanDriverName, cleanMobile, cleanModel, cleanReg, nowIso, req.admin.username, enquiry.id]
       );
       await tx.run(
         `INSERT INTO enquiry_status_history (bookingId, previousStatus, newStatus, remarks, followUpDate, changedBy, changedAt)
@@ -350,7 +350,7 @@ export function createV2Router(requireAdmin, asyncHandler) {
           enquiry.id,
           enquiry.status,
           enquiry.status,
-          `${assignmentType}: ${cleanDriverName} (${cleanMobile}) · ${cleanModel} [${cleanReg}]`,
+          `${cleanVendorName ? `Vendor: ${cleanVendorName} · ` : ''}${assignmentType}: ${cleanDriverName} (${cleanMobile}) · ${cleanModel} [${cleanReg}]`,
           null,
           req.admin.username,
           nowIso,

@@ -757,7 +757,8 @@ app.patch('/api/bookings/:id/status', requireAdmin, asyncHandler(async (req, res
   const valid = [
     'New',
     'Contacted',
-    'Clarification / Pending Confirmation',
+    'Quotation sent/pending',
+    'Confirm',
     'Approved',
     'Rejected',
     'Pending',

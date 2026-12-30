@@ -83,11 +83,12 @@ export interface WebsiteSettings {
 export type WorkflowStatus =
   | 'New'
   | 'Contacted'
-  | 'Clarification / Pending Confirmation'
+  | 'Quotation sent/pending'
+  | 'Confirm'
   | 'Approved'
   | 'Rejected';
 
-export type AssignmentType = 'Assign Driver' | 'Assign Vendor';
+export type AssignmentType = 'Assign Driver';
 
 export interface EnquiryV2 extends Omit<BookingEnquiry, 'status'> {
   status: WorkflowStatus;
@@ -107,6 +108,7 @@ export interface EnquiryV2 extends Omit<BookingEnquiry, 'status'> {
   confirmedBookingId?: string | null;
   customerId?: string | null;
   assignmentType?: AssignmentType | null;
+  vendorName?: string | null;
   driverName?: string | null;
   driverMobile?: string | null;
   assignedVehicleModel?: string | null;
