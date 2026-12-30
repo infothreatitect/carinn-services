@@ -4,7 +4,7 @@ const withBase = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^
 
 export const BRAND_LOGO_PATH = withBase('images/carinn-logo.png');
 export const BRAND_LOGO_ORIGINAL_PATH = withBase('images/carinn-logo-original.png');
-export const HERO_IMAGE_PATH = withBase('images/hero-sedan.png');
+export const HERO_IMAGE_PATH = withBase('images/hero-sedan.jpg');
 
 export const INITIAL_SETTINGS: WebsiteSettings = {
   brandName: 'CARINN SERVICES',
