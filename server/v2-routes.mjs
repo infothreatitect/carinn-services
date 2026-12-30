@@ -512,6 +512,37 @@ export function createV2Router(requireAdmin, asyncHandler) {
     res.json({ ok: true });
   }));
 
+  // BILLING OVERVIEW LIST
+  router.get('/billing-overview', asyncHandler(async (_req, res) => {
+    const [bookings, billings, slips] = await Promise.all([
+      dbAll('SELECT * FROM bookings ORDER BY createdAt DESC LIMIT 100'),
+      dbAll('SELECT * FROM booking_billing'),
+      dbAll('SELECT bookingId, totalKm FROM driver_duty_slips'),
+    ]);
+
+    const billingByBooking = new Map(billings.map((b) => [b.bookingId, b]));
+    const slipStatsByBooking = new Map();
+    for (const s of slips) {
+      const prev = slipStatsByBooking.get(s.bookingId) || { count: 0, totalKm: 0 };
+      prev.count += 1;
+      prev.totalKm += Number(s.totalKm || 0);
+      slipStatsByBooking.set(s.bookingId, prev);
+    }
+
+    const items = bookings.map((bk) => {
+      const bil = billingByBooking.get(bk.id) || null;
+      const slipInfo = slipStatsByBooking.get(bk.id) || { count: 0, totalKm: 0 };
+      return {
+        ...bk,
+        billing: bil,
+        dutySlipCount: slipInfo.count,
+        dutyTotalKm: slipInfo.totalKm,
+      };
+    });
+
+    res.json(items);
+  }));
+
   // WORKFLOW STATUS & NOTES UPDATE
   router.patch('/enquiries/:id/workflow', asyncHandler(async (req, res) => {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);

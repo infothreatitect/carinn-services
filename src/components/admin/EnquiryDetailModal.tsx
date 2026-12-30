@@ -31,6 +31,7 @@ import {
 interface EnquiryDetailModalProps {
   enquiryId: string | null;
   fallbackEnquiry?: EnquiryV2 | null;
+  initialTab?: DetailTab;
   cities: CityWithRates[];
   onClose: () => void;
   onUpdated: () => void;
@@ -59,6 +60,7 @@ const FLEET_MODELS = [
 export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   enquiryId,
   fallbackEnquiry = null,
+  initialTab = 'workflow',
   cities,
   onClose,
   onUpdated,
@@ -80,7 +82,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   const [confirmedBooking, setConfirmedBooking] = useState<ConfirmedBookingRecord | null>(null);
   const [billing, setBilling] = useState<BookingBillingRecord | null>(null);
   const [dutySlips, setDutySlips] = useState<DriverDutySlipRecord[]>([]);
-  const [activeTab, setActiveTab] = useState<DetailTab>('workflow');
+  const [activeTab, setActiveTab] = useState<DetailTab>(initialTab);
+  const [billingStep, setBillingStep] = useState<'duty-slip' | 'invoice'>('duty-slip');
 
   // Workflow & Follow-Up state
   const [remarks, setRemarks] = useState('');
@@ -257,8 +260,11 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   };
 
   useEffect(() => {
-    if (enquiryId) loadDetail(enquiryId);
-    else {
+    if (enquiryId) {
+      setActiveTab(initialTab);
+      setBillingStep('duty-slip');
+      loadDetail(enquiryId);
+    } else {
       setEnquiry(null);
       setCalcResult(null);
     }
@@ -464,7 +470,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
         attachmentData,
         remarks: slipRemarks.trim(),
       });
-      setActionMsg({ type: 'ok', text: 'Driver Duty Slip created and linked to booking.' });
+      setActionMsg({ type: 'ok', text: 'Driver Duty Slip saved. Proceeding to Billing Section.' });
       setStartKm(0);
       setEndKm(0);
       setStartTime('');
@@ -475,6 +481,8 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       setAttachmentData('');
       setSlipRemarks('');
       await loadDetail(enquiry.id);
+      setBillingStep('invoice');
+      onUpdated();
     } catch (err) {
       setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to create duty slip' });
     } finally {
@@ -1128,8 +1136,55 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
 
           {/* TAB 3: BILLING & DRIVER DUTY SLIPS */}
           {activeTab === 'billing' && (
-            <div className="space-y-5">
-              {/* Billing Section */}
+            <div className="space-y-4">
+              {/* 2-Step Sub-Flow: Step 1 Driver Duty Slip -> Step 2 Billing Section */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-[#FAF6F0] border border-[#E2D6C3]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBillingStep('duty-slip')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                      billingStep === 'duty-slip'
+                        ? 'bg-[#211A14] text-[#FAF6F0]'
+                        : 'text-[#493323] hover:bg-white'
+                    }`}
+                  >
+                    1. Driver Duty Slip ({dutySlips.length})
+                  </button>
+                  <span className="text-xs text-[#817466]">→</span>
+                  <button
+                    type="button"
+                    onClick={() => setBillingStep('invoice')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                      billingStep === 'invoice'
+                        ? 'bg-[#211A14] text-[#FAF6F0]'
+                        : 'text-[#493323] hover:bg-white'
+                    }`}
+                  >
+                    2. Billing Section (Invoice)
+                  </button>
+                </div>
+                {billingStep === 'duty-slip' ? (
+                  <button
+                    type="button"
+                    onClick={() => setBillingStep('invoice')}
+                    className="px-3 py-1.5 rounded-xl border border-[#C49A65] text-[#493323] hover:bg-[#C49A65]/15 text-xs font-semibold cursor-pointer"
+                  >
+                    Go to Billing Section →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setBillingStep('duty-slip')}
+                    className="px-3 py-1.5 rounded-xl border border-[#E2D6C3] text-[#493323] hover:bg-white text-xs font-semibold cursor-pointer"
+                  >
+                    ← Back to Driver Duty Slip
+                  </button>
+                )}
+              </div>
+
+              {/* STEP 2: Billing Section */}
+              {billingStep === 'invoice' && (
               <form
                 onSubmit={handleSaveBilling}
                 className="p-5 rounded-2xl border border-[#E2D6C3] bg-white space-y-4"
@@ -1276,8 +1331,10 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                   </button>
                 </div>
               </form>
+              )}
 
-              {/* Driver Duty Slips Section */}
+              {/* STEP 1: Driver Duty Slips Section */}
+              {billingStep === 'duty-slip' && (
               <div className="p-5 rounded-2xl border border-[#E2D6C3] bg-[#FAF6F0] space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -1407,7 +1464,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                       disabled={busy}
                       className="px-4 py-2 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold cursor-pointer"
                     >
-                      Create Duty Slip
+                      Save Duty Slip & Go to Billing
                     </button>
                   </div>
                 </form>
@@ -1499,6 +1556,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 

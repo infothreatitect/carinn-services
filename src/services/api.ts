@@ -269,6 +269,17 @@ export const api = {
       method: 'DELETE',
     }),
 
+  v2BillingOverview: () =>
+    request<
+      Array<
+        EnquiryV2 & {
+          billing: BookingBillingRecord | null;
+          dutySlipCount: number;
+          dutyTotalKm: number;
+        }
+      >
+    >('/api/admin/v2/billing-overview'),
+
   v2ApplyPricing: (
     id: string,
     payload: {

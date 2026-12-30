@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Receipt,
   Search,
   Settings,
   Trash2,
@@ -25,6 +26,7 @@ import { useApp } from '../../context/AppContext';
 import { EXCEL_CITIES_FALLBACK, resolveCityFromLocations } from '../../data/excelRates';
 import { api } from '../../services/api';
 import {
+  BookingBillingRecord,
   CityWithRates,
   ConfirmedBookingRecord,
   CustomerRecord,
@@ -42,6 +44,7 @@ import { exportEnquiriesToCsv } from '../../utils/quotationPdf';
 type AdminSection =
   | 'dashboard'
   | 'bookings'
+  | 'billing'
   | 'customers'
   | 'vehicles'
   | 'rates'
@@ -165,6 +168,22 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   // Customers
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [editingCustomer, setEditingCustomer] = useState<CustomerRecord | null>(null);
+
+  // Billing Overview
+  const [billingItems, setBillingItems] = useState<
+    Array<
+      EnquiryV2 & {
+        billing: BookingBillingRecord | null;
+        dutySlipCount: number;
+        dutyTotalKm: number;
+      }
+    >
+  >([]);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingSearch, setBillingSearch] = useState('');
+  const [selectedEnquiryInitialTab, setSelectedEnquiryInitialTab] = useState<
+    'workflow' | 'assignment' | 'billing' | 'history'
+  >('workflow');
 
   // Reports
   const [reports, setReports] = useState<{
@@ -358,6 +377,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     }
   };
 
+  const loadBillingOverview = async () => {
+    setBillingLoading(true);
+    try {
+      setBillingItems(await api.v2BillingOverview());
+    } catch {
+      // ignore
+    } finally {
+      setBillingLoading(false);
+    }
+  };
+
   const loadReports = async () => {
     try {
       setReports(await api.v2Reports());
@@ -377,6 +407,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     if (section === 'bookings') {
       if (bookingSubTab === 'confirmed') loadConfirmed();
       else if (bookingSubTab !== 'quotations') loadEnquiries();
+    } else if (section === 'billing') {
+      loadBillingOverview();
     } else if (section === 'customers') {
       loadCustomers();
     } else if (section === 'reports') {
@@ -480,6 +512,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   const navItems: { id: AdminSection; label: string; icon: React.ElementType }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'bookings', label: 'Booking Management', icon: ClipboardList },
+    { id: 'billing', label: 'Billing', icon: Receipt },
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'vehicles', label: 'Vehicle Management', icon: Car },
     { id: 'rates', label: 'Rate Management', icon: Calculator },
@@ -1141,7 +1174,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                               <td className="px-4 py-3 text-right whitespace-nowrap">
                                 <button
                                   type="button"
-                                  onClick={() => setSelectedEnquiryId(e.id)}
+                                  onClick={() => {
+                                    setSelectedEnquiryInitialTab('workflow');
+                                    setSelectedEnquiryId(e.id);
+                                  }}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#211A14] text-white font-semibold cursor-pointer"
                                 >
                                   <Calculator className="w-3.5 h-3.5 text-[#C49A65]" />
@@ -1344,6 +1380,199 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
           </div>
         )}
 
+        {/* 2B. BILLING & DRIVER DUTY SLIPS */}
+        {section === 'billing' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display font-bold text-2xl text-[#211A14]">
+                  Billing & Driver Duty Slips
+                </h1>
+                <p className="text-xs text-slate-500 mt-1">
+                  Input Driver Duty Slip first, then proceed directly to Trip Billing & Invoice.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search booking ID, customer, vehicle..."
+                  value={billingSearch}
+                  onChange={(e) => setBillingSearch(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2D6C3] bg-white pl-9 pr-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Total Billed
+                </span>
+                <p className="font-display font-bold text-2xl text-[#211A14] mt-1">
+                  ₹
+                  {billingItems
+                    .reduce((acc, item) => acc + Number(item.billing?.totalAmount || 0), 0)
+                    .toLocaleString('en-IN')}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Collected
+                </span>
+                <p className="font-display font-bold text-2xl text-emerald-700 mt-1">
+                  ₹
+                  {billingItems
+                    .reduce((acc, item) => acc + Number(item.billing?.paidAmount || 0), 0)
+                    .toLocaleString('en-IN')}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Pending Balance
+                </span>
+                <p className="font-display font-bold text-2xl text-amber-700 mt-1">
+                  ₹
+                  {billingItems
+                    .reduce(
+                      (acc, item) =>
+                        acc +
+                        Math.max(
+                          0,
+                          Number(item.billing?.totalAmount || 0) -
+                            Number(item.billing?.paidAmount || 0)
+                        ),
+                      0
+                    )
+                    .toLocaleString('en-IN')}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Duty Slips Logged
+                </span>
+                <p className="font-display font-bold text-2xl text-[#211A14] mt-1">
+                  {billingItems.reduce((acc, item) => acc + Number(item.dutySlipCount || 0), 0)}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#E2D6C3] overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF6F0] border-b border-[#E2D6C3] text-slate-500 uppercase text-[10px]">
+                    <tr>
+                      <th className="px-4 py-3">Booking ID</th>
+                      <th className="px-4 py-3">Customer</th>
+                      <th className="px-4 py-3">Driver & Vehicle</th>
+                      <th className="px-4 py-3">Duty Slips</th>
+                      <th className="px-4 py-3">Invoice & Total</th>
+                      <th className="px-4 py-3">Payment Status</th>
+                      <th className="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2D6C3]">
+                    {billingLoading ? (
+                      <tr>
+                        <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
+                          Loading billing records...
+                        </td>
+                      </tr>
+                    ) : (
+                      billingItems
+                        .filter((item) => {
+                          const q = billingSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            item.id.toLowerCase().includes(q) ||
+                            item.customerName.toLowerCase().includes(q) ||
+                            (item.driverName || '').toLowerCase().includes(q) ||
+                            (item.carRegistrationNumber || '').toLowerCase().includes(q) ||
+                            (item.billing?.invoiceNumber || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((item) => (
+                          <tr key={item.id} className="hover:bg-[#FAF6F0]">
+                            <td className="px-4 py-3 font-bold text-[#211A14] whitespace-nowrap">
+                              {item.id}
+                              <p className="text-[11px] font-normal text-slate-500">
+                                {item.pickupDate || 'Flexible'}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-[#211A14]">{item.customerName}</p>
+                              <p className="text-slate-500">{item.customerMobile}</p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="font-medium">
+                                {item.assignedVehicleModel || item.vehicleName}
+                              </p>
+                              {item.driverName ? (
+                                <p className="text-[11px] text-emerald-700 font-semibold">
+                                  {item.driverName} · {item.carRegistrationNumber}
+                                </p>
+                              ) : (
+                                <p className="text-[11px] text-slate-400">Driver not assigned</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="font-semibold text-[#211A14]">
+                                {item.dutySlipCount} slip(s)
+                              </span>
+                              {item.dutyTotalKm > 0 && (
+                                <p className="text-[11px] text-slate-500">{item.dutyTotalKm} km</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {item.billing ? (
+                                <>
+                                  <p className="font-bold text-emerald-700">
+                                    ₹{item.billing.totalAmount.toLocaleString('en-IN')}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    {item.billing.invoiceNumber}
+                                  </p>
+                                </>
+                              ) : (
+                                <span className="text-slate-400">Not billed</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                  item.billing?.paymentStatus === 'Paid'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : item.billing?.paymentStatus === 'Partial'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {item.billing?.paymentStatus || 'Pending'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedEnquiryInitialTab('billing');
+                                  setSelectedEnquiryId(item.id);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold cursor-pointer"
+                              >
+                                <Receipt className="w-3.5 h-3.5" />
+                                <span>Duty Slip → Billing</span>
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 7. NOTIFICATIONS (CONTACT ENQUIRIES) */}
         {section === 'notifications' && (
           <div className="space-y-6">
@@ -1498,13 +1727,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
       {/* MODALS */}
       <EnquiryDetailModal
         enquiryId={selectedEnquiryId}
-        fallbackEnquiry={enquiries.find((e) => e.id === selectedEnquiryId) || null}
+        fallbackEnquiry={
+          enquiries.find((e) => e.id === selectedEnquiryId) ||
+          billingItems.find((e) => e.id === selectedEnquiryId) ||
+          null
+        }
+        initialTab={selectedEnquiryInitialTab}
         cities={cities}
         onClose={() => setSelectedEnquiryId(null)}
         onUpdated={() => {
           loadDashboard();
           loadEnquiries();
           loadConfirmed();
+          loadBillingOverview();
         }}
       />
 
