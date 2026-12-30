@@ -501,20 +501,22 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
           <div>
             <div className="flex items-center justify-between gap-2 pb-5 border-b border-white/10">
               <BrandLogo variant="dark" size="sm" showWordmark />
+            </div>
+            <div className="mt-4 px-2 flex items-center justify-between gap-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
+                Admin Panel V2 · Turso
+              </p>
               <button
                 type="button"
                 onClick={() => setSidebarVisible(false)}
                 title="Hide sidebar"
                 aria-label="Hide sidebar"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#E9D3B3] hover:text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#E9D3B3] hover:text-white text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
               >
-                <PanelLeftClose className="w-4 h-4 text-[#C49A65]" />
-                <span className="hidden sm:inline">Hide</span>
+                <PanelLeftClose className="w-3.5 h-3.5 text-[#C49A65]" />
+                <span>Hide</span>
               </button>
             </div>
-            <p className="mt-4 px-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C49A65]">
-              Admin Panel V2 · Turso
-            </p>
 
             <nav className="mt-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
               {navItems.map((item) => {
