@@ -21,7 +21,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
   const prefersReduced = useReducedMotion();
   const { scrollY } = useScroll();
   const yBg = useTransform(scrollY, [0, 650], [0, prefersReduced ? 0 : 110]);
-  const scaleBg = useTransform(scrollY, [0, 650], [1.05, prefersReduced ? 1.05 : 1.14]);
+  const scaleBg = useTransform(scrollY, [0, 650], [1, prefersReduced ? 1 : 1.06]);
   const opacityHeroText = useTransform(scrollY, [0, 420], [1, prefersReduced ? 1 : 0.25]);
 
   const [pickupLocation, setPickupLocation] = useState('');
@@ -68,18 +68,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
       {/* Cinematic Parallax & Ken Burns Background */}
       <motion.div
         style={{ y: yBg, scale: scaleBg }}
-        initial={prefersReduced ? false : { scale: 1.14, opacity: 0.8 }}
-        animate={{ scale: 1.05, opacity: 1 }}
-        transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
+        initial={prefersReduced ? false : { scale: 1.05, opacity: 0.85 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
         className="absolute inset-0 pointer-events-none will-change-transform"
       >
         <img
           src={HERO_IMAGE_PATH}
           alt="Luxury black executive sedan at golden hour"
-          className="w-full h-full object-cover object-center"
+          className="w-full h-full object-cover object-[65%_center] md:object-[62%_55%]"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#211A14]/92 via-[#211A14]/68 to-[#211A14]/35" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#211A14] via-transparent to-[#211A14]/45" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#211A14]/80 via-[#211A14]/35 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#211A14]/85 via-transparent to-[#211A14]/25" />
       </motion.div>
 
       {/* Ambient Golden-Hour Light Shimmer */}
