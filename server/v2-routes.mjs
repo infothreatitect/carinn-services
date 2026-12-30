@@ -19,14 +19,9 @@ function normalizeMobile(mobile = '') {
 const WORKFLOW_STATUSES = [
   'New',
   'Contacted',
-  'Genuine',
-  'Quotation Pending',
-  'Quotation Sent',
-  'Negotiation',
+  'Clarification / Pending Confirmation',
   'Approved',
-  'Confirmed',
   'Rejected',
-  'Cancelled',
 ];
 
 function genCode(prefix) {
@@ -96,11 +91,10 @@ export function createV2Router(requireAdmin, asyncHandler) {
 
     const totalEnquiries = allBookings.length;
     const newEnquiries = allBookings.filter((b) => b.status === 'New').length;
-    const genuineEnquiries = allBookings.filter((b) => Boolean(b.isGenuine) || b.status === 'Genuine').length;
+    const approvedEnquiries = allBookings.filter((b) => b.status === 'Approved').length;
+    const rejectedEnquiries = allBookings.filter((b) => b.status === 'Rejected').length;
     const confirmedBookings = confirmedList.filter((c) => c.status === 'Confirmed').length;
-    const cancelledBookings =
-      allBookings.filter((b) => b.status === 'Cancelled').length +
-      confirmedList.filter((c) => c.status === 'Cancelled').length;
+    const cancelledBookings = confirmedList.filter((c) => c.status === 'Cancelled').length;
 
     const conversionRate =
       totalEnquiries > 0 ? Number(((confirmedBookings / totalEnquiries) * 100).toFixed(1)) : 0;
@@ -109,7 +103,8 @@ export function createV2Router(requireAdmin, asyncHandler) {
       stats: {
         totalEnquiries,
         newEnquiries,
-        genuineEnquiries,
+        approvedEnquiries,
+        rejectedEnquiries,
         quotationsSent: Number(quotationsSentCnt?.cnt || 0),
         confirmedBookings,
         cancelledBookings,
@@ -229,11 +224,13 @@ export function createV2Router(requireAdmin, asyncHandler) {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     if (!enquiry) return res.status(404).json({ error: 'Enquiry not found' });
 
-    const [statusHistory, auditLogs, quotations, confirmedBooking] = await Promise.all([
+    const [statusHistory, auditLogs, quotations, confirmedBooking, billing, dutySlips] = await Promise.all([
       dbAll('SELECT * FROM enquiry_status_history WHERE bookingId = ? ORDER BY changedAt DESC', [enquiry.id]),
       dbAll('SELECT * FROM booking_audit_logs WHERE bookingId = ? ORDER BY editedAt DESC', [enquiry.id]),
       dbAll('SELECT * FROM quotations WHERE bookingId = ? ORDER BY createdAt DESC', [enquiry.id]),
       dbGet('SELECT * FROM confirmed_bookings WHERE enquiryId = ?', [enquiry.id]),
+      dbGet('SELECT * FROM booking_billing WHERE bookingId = ?', [enquiry.id]),
+      dbAll('SELECT * FROM driver_duty_slips WHERE bookingId = ? ORDER BY createdAt DESC', [enquiry.id]),
     ]);
 
     res.json({
@@ -242,6 +239,8 @@ export function createV2Router(requireAdmin, asyncHandler) {
       auditLogs,
       quotations,
       confirmedBooking,
+      billing: billing || null,
+      dutySlips: dutySlips.map((s) => ({ ...s, driverVerified: Boolean(s.driverVerified) })),
     });
   }));
 
@@ -300,23 +299,49 @@ export function createV2Router(requireAdmin, asyncHandler) {
     res.status(201).json(created);
   }));
 
-  // MARK AS GENUINE
-  router.post('/enquiries/:id/genuine', asyncHandler(async (req, res) => {
+  // DRIVER & VENDOR ASSIGNMENT
+  router.patch('/enquiries/:id/assignment', asyncHandler(async (req, res) => {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     if (!enquiry) return res.status(404).json({ error: 'Enquiry not found' });
 
-    const { remarks = '', followUpDate = '' } = req.body || {};
-    const nowIso = new Date().toISOString();
-    const nextStatus = enquiry.status === 'Confirmed' ? 'Confirmed' : 'Genuine';
+    const {
+      assignmentType,
+      driverName = '',
+      driverMobile = '',
+      assignedVehicleModel = '',
+      carRegistrationNumber = '',
+    } = req.body || {};
 
+    if (!['Assign Driver', 'Assign Vendor'].includes(assignmentType)) {
+      return res.status(400).json({ error: 'Action selector must be Assign Driver or Assign Vendor' });
+    }
+    const cleanDriverName = String(driverName).trim();
+    if (cleanDriverName.length < 2) {
+      return res.status(400).json({ error: 'Driver name is required' });
+    }
+    const cleanMobile = String(driverMobile).trim();
+    const mobileDigits = cleanMobile.replace(/\D/g, '');
+    if (mobileDigits.length < 10 || mobileDigits.length > 15) {
+      return res.status(400).json({ error: 'Valid driver contact number (10-15 digits) is required' });
+    }
+    const cleanModel = String(assignedVehicleModel).trim();
+    if (!cleanModel) {
+      return res.status(400).json({ error: 'Car model / name is required' });
+    }
+    const cleanReg = String(carRegistrationNumber).trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!/^[A-Z]{2}[-\s]?[0-9]{1,2}[-\s]?[A-Z]{1,3}[-\s]?[0-9]{1,4}$/.test(cleanReg)) {
+      return res.status(400).json({ error: 'Valid vehicle registration number is required (e.g. MH 01 AB 1234)' });
+    }
+
+    const nowIso = new Date().toISOString();
     await dbTransaction(async (tx) => {
       await tx.run(
         `UPDATE bookings
-         SET isGenuine = 1, markedGenuineBy = ?, markedGenuineAt = ?,
-             status = ?, internalNotes = COALESCE(NULLIF(?, ''), internalNotes),
-             followUpDate = COALESCE(NULLIF(?, ''), followUpDate)
+         SET assignmentType = ?, driverName = ?, driverMobile = ?,
+             assignedVehicleModel = ?, carRegistrationNumber = ?,
+             assignedAt = ?, assignedBy = ?
          WHERE id = ?`,
-        [req.admin.username, nowIso, nextStatus, remarks, followUpDate, enquiry.id]
+        [assignmentType, cleanDriverName, cleanMobile, cleanModel, cleanReg, nowIso, req.admin.username, enquiry.id]
       );
       await tx.run(
         `INSERT INTO enquiry_status_history (bookingId, previousStatus, newStatus, remarks, followUpDate, changedBy, changedAt)
@@ -324,9 +349,9 @@ export function createV2Router(requireAdmin, asyncHandler) {
         [
           enquiry.id,
           enquiry.status,
-          nextStatus,
-          remarks || 'Marked as Genuine Enquiry',
-          followUpDate || null,
+          enquiry.status,
+          `${assignmentType}: ${cleanDriverName} (${cleanMobile}) · ${cleanModel} [${cleanReg}]`,
+          null,
           req.admin.username,
           nowIso,
         ]
@@ -335,6 +360,156 @@ export function createV2Router(requireAdmin, asyncHandler) {
 
     const updated = await dbGet('SELECT * FROM bookings WHERE id = ?', [enquiry.id]);
     res.json(updated);
+  }));
+
+  // BILLING SAVE / UPDATE
+  router.put('/enquiries/:id/billing', asyncHandler(async (req, res) => {
+    const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
+    if (!enquiry) return res.status(404).json({ error: 'Enquiry not found' });
+
+    const b = req.body || {};
+    const baseCharge = Math.max(0, Number(b.baseCharge) || 0);
+    const extraKmCharge = Math.max(0, Number(b.extraKmCharge) || 0);
+    const extraHourCharge = Math.max(0, Number(b.extraHourCharge) || 0);
+    const tollParking = Math.max(0, Number(b.tollParking) || 0);
+    const otherCharges = Math.max(0, Number(b.otherCharges) || 0);
+    const discount = Math.max(0, Number(b.discount) || 0);
+    const taxAmount = Math.max(0, Number(b.taxAmount) || 0);
+    const totalAmount = Math.max(
+      0,
+      baseCharge + extraKmCharge + extraHourCharge + tollParking + otherCharges + taxAmount - discount
+    );
+    const paidAmount = Math.max(0, Number(b.paidAmount) || 0);
+    const paymentStatus = ['Pending', 'Partial', 'Paid'].includes(b.paymentStatus)
+      ? b.paymentStatus
+      : paidAmount >= totalAmount && totalAmount > 0
+      ? 'Paid'
+      : paidAmount > 0
+      ? 'Partial'
+      : 'Pending';
+
+    const existing = await dbGet('SELECT * FROM booking_billing WHERE bookingId = ?', [enquiry.id]);
+    const nowIso = new Date().toISOString();
+    const billingId = existing?.id || genCode('BIL');
+    const invoiceNumber = existing?.invoiceNumber || genCode('INV');
+
+    if (existing) {
+      await dbRun(
+        `UPDATE booking_billing
+         SET baseCharge = ?, extraKmCharge = ?, extraHourCharge = ?, tollParking = ?,
+             otherCharges = ?, discount = ?, taxAmount = ?, totalAmount = ?,
+             paidAmount = ?, paymentStatus = ?, notes = ?, updatedBy = ?, updatedAt = ?
+         WHERE bookingId = ?`,
+        [
+          baseCharge,
+          extraKmCharge,
+          extraHourCharge,
+          tollParking,
+          otherCharges,
+          discount,
+          taxAmount,
+          totalAmount,
+          paidAmount,
+          paymentStatus,
+          String(b.notes || ''),
+          req.admin.username,
+          nowIso,
+          enquiry.id,
+        ]
+      );
+    } else {
+      await dbRun(
+        `INSERT INTO booking_billing (
+          id, bookingId, invoiceNumber, baseCharge, extraKmCharge, extraHourCharge,
+          tollParking, otherCharges, discount, taxAmount, totalAmount, paidAmount,
+          paymentStatus, notes, updatedBy, updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          billingId,
+          enquiry.id,
+          invoiceNumber,
+          baseCharge,
+          extraKmCharge,
+          extraHourCharge,
+          tollParking,
+          otherCharges,
+          discount,
+          taxAmount,
+          totalAmount,
+          paidAmount,
+          paymentStatus,
+          String(b.notes || ''),
+          req.admin.username,
+          nowIso,
+        ]
+      );
+    }
+
+    const saved = await dbGet('SELECT * FROM booking_billing WHERE bookingId = ?', [enquiry.id]);
+    res.json(saved);
+  }));
+
+  // DRIVER DUTY SLIPS
+  router.post('/enquiries/:id/duty-slips', asyncHandler(async (req, res) => {
+    const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
+    if (!enquiry) return res.status(404).json({ error: 'Enquiry not found' });
+
+    const b = req.body || {};
+    const driverName = String(b.driverName || enquiry.driverName || '').trim();
+    const vehicleNumber = String(b.vehicleNumber || enquiry.carRegistrationNumber || '').trim().toUpperCase();
+    if (!driverName) return res.status(400).json({ error: 'Driver name is required for duty slip' });
+    if (!vehicleNumber) return res.status(400).json({ error: 'Vehicle number is required for duty slip' });
+
+    const startKm = Math.max(0, Number(b.startKm) || 0);
+    const endKm = Math.max(0, Number(b.endKm) || 0);
+    if (endKm < startKm) {
+      return res.status(400).json({ error: 'End KM cannot be less than Start KM' });
+    }
+    const totalKm = Math.max(0, endKm - startKm);
+    const attachmentData = String(b.attachmentData || '');
+    if (attachmentData.length > 3_000_000) {
+      return res.status(400).json({ error: 'Attachment file is too large (max ~2MB)' });
+    }
+
+    const id = genCode('DSL');
+    const slipNumber = genCode('SLIP');
+    const nowIso = new Date().toISOString();
+
+    await dbRun(
+      `INSERT INTO driver_duty_slips (
+        id, bookingId, slipNumber, driverName, vehicleNumber, startKm, endKm, totalKm,
+        startTime, endTime, driverVerified, driverSignature, attachmentName, attachmentData,
+        remarks, createdBy, createdAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        enquiry.id,
+        slipNumber,
+        driverName,
+        vehicleNumber,
+        startKm,
+        endKm,
+        totalKm,
+        String(b.startTime || ''),
+        String(b.endTime || ''),
+        b.driverVerified ? 1 : 0,
+        String(b.driverSignature || ''),
+        String(b.attachmentName || ''),
+        attachmentData,
+        String(b.remarks || ''),
+        req.admin.username,
+        nowIso,
+      ]
+    );
+
+    const created = await dbGet('SELECT * FROM driver_duty_slips WHERE id = ?', [id]);
+    res.status(201).json({ ...created, driverVerified: Boolean(created.driverVerified) });
+  }));
+
+  router.delete('/duty-slips/:slipId', asyncHandler(async (req, res) => {
+    const result = await dbRun('DELETE FROM driver_duty_slips WHERE id = ?', [req.params.slipId]);
+    if (result.changes === 0) return res.status(404).json({ error: 'Duty slip not found' });
+    res.json({ ok: true });
   }));
 
   // WORKFLOW STATUS & NOTES UPDATE
@@ -640,9 +815,6 @@ export function createV2Router(requireAdmin, asyncHandler) {
 
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [bookingId]);
     if (!enquiry) return res.status(404).json({ error: 'Enquiry not found' });
-    if (!enquiry.isGenuine && enquiry.status !== 'Genuine') {
-      return res.status(400).json({ error: 'Mark the enquiry as Genuine before generating a quotation' });
-    }
 
     const baseNum = Number(baseRate);
     if (!Number.isFinite(baseNum) || baseNum <= 0) {

@@ -2,16 +2,26 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Calculator,
+  Car,
   CheckCircle2,
+  ClipboardList,
+  Clock,
+  Eye,
   FileText,
-  ShieldCheck,
+  Receipt,
+  Trash2,
+  Upload,
+  UserCheck,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { api } from '../../services/api';
 import { resolveCityFromLocations } from '../../data/excelRates';
 import {
+  AssignmentType,
+  BookingBillingRecord,
   CityWithRates,
   ConfirmedBookingRecord,
+  DriverDutySlipRecord,
   EnquiryV2,
   QuotationRecord,
   RateCalculationResult,
@@ -29,13 +39,21 @@ interface EnquiryDetailModalProps {
 const WORKFLOW_STATUSES: WorkflowStatus[] = [
   'New',
   'Contacted',
-  'Genuine',
-  'Quotation Pending',
-  'Quotation Sent',
-  'Negotiation',
+  'Clarification / Pending Confirmation',
   'Approved',
   'Rejected',
-  'Cancelled',
+];
+
+type DetailTab = 'workflow' | 'assignment' | 'billing' | 'history';
+
+const FLEET_MODELS = [
+  'Maruti Suzuki Dzire',
+  'Hyundai Verna',
+  'Toyota Altis',
+  'Hyundai Aura',
+  'Toyota Innova',
+  'Maruti Ertiga',
+  'Toyota Innova Crysta',
 ];
 
 export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
@@ -60,12 +78,48 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   >([]);
   const [quotations, setQuotations] = useState<QuotationRecord[]>([]);
   const [confirmedBooking, setConfirmedBooking] = useState<ConfirmedBookingRecord | null>(null);
+  const [billing, setBilling] = useState<BookingBillingRecord | null>(null);
+  const [dutySlips, setDutySlips] = useState<DriverDutySlipRecord[]>([]);
+  const [activeTab, setActiveTab] = useState<DetailTab>('workflow');
 
-  // Genuine & Workflow state
+  // Workflow & Follow-Up state
   const [remarks, setRemarks] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
   const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>('New');
+
+  // Driver & Vendor Assignment state
+  const [assignmentType, setAssignmentType] = useState<AssignmentType>('Assign Driver');
+  const [driverName, setDriverName] = useState('');
+  const [driverMobile, setDriverMobile] = useState('');
+  const [assignedVehicleModel, setAssignedVehicleModel] = useState('');
+  const [carRegistrationNumber, setCarRegistrationNumber] = useState('');
+
+  // Billing state
+  const [baseCharge, setBaseCharge] = useState(0);
+  const [extraKmCharge, setExtraKmCharge] = useState(0);
+  const [extraHourCharge, setExtraHourCharge] = useState(0);
+  const [tollParking, setTollParking] = useState(0);
+  const [otherCharges, setOtherCharges] = useState(0);
+  const [billingDiscount, setBillingDiscount] = useState(0);
+  const [taxAmount, setTaxAmount] = useState(0);
+  const [paidAmount, setPaidAmount] = useState(0);
+  const [paymentStatus, setPaymentStatus] = useState<'Pending' | 'Partial' | 'Paid'>('Pending');
+  const [billingNotes, setBillingNotes] = useState('');
+
+  // Driver Duty Slip state
+  const [slipDriverName, setSlipDriverName] = useState('');
+  const [slipVehicleNumber, setSlipVehicleNumber] = useState('');
+  const [startKm, setStartKm] = useState(0);
+  const [endKm, setEndKm] = useState(0);
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const [driverSignature, setDriverSignature] = useState('');
+  const [driverVerified, setDriverVerified] = useState(false);
+  const [attachmentName, setAttachmentName] = useState('');
+  const [attachmentData, setAttachmentData] = useState('');
+  const [slipRemarks, setSlipRemarks] = useState('');
+  const [viewingSlip, setViewingSlip] = useState<DriverDutySlipRecord | null>(null);
 
   // Rate Engine state
   const [selectedCity, setSelectedCity] = useState('');
@@ -115,9 +169,41 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
       setHistory(data.statusHistory);
       setQuotations(data.quotations);
       setConfirmedBooking(data.confirmedBooking);
+      setBilling(data.billing || null);
+      setDutySlips(data.dutySlips || []);
       setWorkflowStatus(data.enquiry.status);
       setInternalNotes(data.enquiry.internalNotes || '');
       setFollowUpDate(data.enquiry.followUpDate || '');
+      setAssignmentType(data.enquiry.assignmentType || 'Assign Driver');
+      setDriverName(data.enquiry.driverName || '');
+      setDriverMobile(data.enquiry.driverMobile || '');
+      setAssignedVehicleModel(data.enquiry.assignedVehicleModel || data.enquiry.vehicleName || '');
+      setCarRegistrationNumber(data.enquiry.carRegistrationNumber || '');
+      setSlipDriverName(data.enquiry.driverName || '');
+      setSlipVehicleNumber(data.enquiry.carRegistrationNumber || '');
+      if (data.billing) {
+        setBaseCharge(Number(data.billing.baseCharge || 0));
+        setExtraKmCharge(Number(data.billing.extraKmCharge || 0));
+        setExtraHourCharge(Number(data.billing.extraHourCharge || 0));
+        setTollParking(Number(data.billing.tollParking || 0));
+        setOtherCharges(Number(data.billing.otherCharges || 0));
+        setBillingDiscount(Number(data.billing.discount || 0));
+        setTaxAmount(Number(data.billing.taxAmount || 0));
+        setPaidAmount(Number(data.billing.paidAmount || 0));
+        setPaymentStatus(data.billing.paymentStatus || 'Pending');
+        setBillingNotes(data.billing.notes || '');
+      } else {
+        setBaseCharge(Number(data.enquiry.finalQuotation || data.enquiry.estimatedAmount || 0));
+        setExtraKmCharge(0);
+        setExtraHourCharge(0);
+        setTollParking(0);
+        setOtherCharges(0);
+        setBillingDiscount(0);
+        setTaxAmount(0);
+        setPaidAmount(0);
+        setPaymentStatus('Pending');
+        setBillingNotes('');
+      }
       const matchedCityId = matchCityFromEnquiry(
         data.enquiry.pickupCity,
         data.enquiry.pickupLocation,
@@ -248,17 +334,164 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
     };
   }, [selectedCity, selectedCategory, selectedService, extraKm, extraHours]);
 
-  const handleMarkGenuine = async () => {
+  const handleSaveAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!enquiry) return;
+    const cleanDriver = driverName.trim();
+    const cleanMobile = driverMobile.trim();
+    const mobileDigits = cleanMobile.replace(/\D/g, '');
+    const cleanModel = assignedVehicleModel.trim();
+    const cleanReg = carRegistrationNumber.trim().toUpperCase().replace(/\s+/g, ' ');
+
+    if (cleanDriver.length < 2) {
+      setActionMsg({ type: 'err', text: 'Driver name is required.' });
+      return;
+    }
+    if (mobileDigits.length < 10 || mobileDigits.length > 15) {
+      setActionMsg({ type: 'err', text: 'Valid driver contact number (10–15 digits) is required.' });
+      return;
+    }
+    if (!cleanModel) {
+      setActionMsg({ type: 'err', text: 'Car model / name is required.' });
+      return;
+    }
+    if (!/^[A-Z]{2}[-\s]?[0-9]{1,2}[-\s]?[A-Z]{1,3}[-\s]?[0-9]{1,4}$/.test(cleanReg)) {
+      setActionMsg({
+        type: 'err',
+        text: 'Valid vehicle registration number is required (e.g. MH 01 AB 1234).',
+      });
+      return;
+    }
+
+    setBusy(true);
+    setActionMsg(null);
+    try {
+      await api.v2AssignDriverVendor(enquiry.id, {
+        assignmentType,
+        driverName: cleanDriver,
+        driverMobile: cleanMobile,
+        assignedVehicleModel: cleanModel,
+        carRegistrationNumber: cleanReg,
+      });
+      setActionMsg({ type: 'ok', text: `${assignmentType} saved successfully.` });
+      await loadDetail(enquiry.id);
+      onUpdated();
+    } catch (err) {
+      setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to save assignment' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const calculatedInvoiceTotal = Math.max(
+    0,
+    baseCharge + extraKmCharge + extraHourCharge + tollParking + otherCharges + taxAmount - billingDiscount
+  );
+
+  const handleSaveBilling = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!enquiry) return;
     setBusy(true);
     setActionMsg(null);
     try {
-      await api.v2MarkGenuine(enquiry.id, remarks, followUpDate);
-      setActionMsg({ type: 'ok', text: 'Enquiry marked as Genuine.' });
+      await api.v2SaveBilling(enquiry.id, {
+        baseCharge,
+        extraKmCharge,
+        extraHourCharge,
+        tollParking,
+        otherCharges,
+        discount: billingDiscount,
+        taxAmount,
+        paidAmount,
+        paymentStatus,
+        notes: billingNotes,
+      });
+      setActionMsg({ type: 'ok', text: 'Billing & invoice details saved.' });
       await loadDetail(enquiry.id);
       onUpdated();
     } catch (err) {
-      setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed' });
+      setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to save billing' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSlipFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setActionMsg({ type: 'err', text: 'Duty slip attachment must be under 2 MB.' });
+      return;
+    }
+    setAttachmentName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAttachmentData(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateDutySlip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!enquiry) return;
+    if (!slipDriverName.trim()) {
+      setActionMsg({ type: 'err', text: 'Driver name is required for the duty slip.' });
+      return;
+    }
+    if (!slipVehicleNumber.trim()) {
+      setActionMsg({ type: 'err', text: 'Vehicle registration number is required for the duty slip.' });
+      return;
+    }
+    if (endKm < startKm) {
+      setActionMsg({ type: 'err', text: 'End KM cannot be less than Start KM.' });
+      return;
+    }
+    setBusy(true);
+    setActionMsg(null);
+    try {
+      await api.v2CreateDutySlip(enquiry.id, {
+        driverName: slipDriverName.trim(),
+        vehicleNumber: slipVehicleNumber.trim().toUpperCase(),
+        startKm,
+        endKm,
+        startTime,
+        endTime,
+        driverVerified,
+        driverSignature: driverSignature.trim(),
+        attachmentName,
+        attachmentData,
+        remarks: slipRemarks.trim(),
+      });
+      setActionMsg({ type: 'ok', text: 'Driver Duty Slip created and linked to booking.' });
+      setStartKm(0);
+      setEndKm(0);
+      setStartTime('');
+      setEndTime('');
+      setDriverSignature('');
+      setDriverVerified(false);
+      setAttachmentName('');
+      setAttachmentData('');
+      setSlipRemarks('');
+      await loadDetail(enquiry.id);
+    } catch (err) {
+      setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to create duty slip' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteDutySlip = async (slipId: string) => {
+    if (!enquiry) return;
+    setBusy(true);
+    try {
+      await api.v2DeleteDutySlip(slipId);
+      setActionMsg({ type: 'ok', text: 'Driver Duty Slip removed.' });
+      if (viewingSlip?.id === slipId) setViewingSlip(null);
+      await loadDetail(enquiry.id);
+    } catch (err) {
+      setActionMsg({ type: 'err', text: err instanceof Error ? err.message : 'Failed to delete slip' });
     } finally {
       setBusy(false);
     }
@@ -431,52 +664,70 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                 Est: {enquiry.estimatedAmount ? `₹${enquiry.estimatedAmount.toLocaleString('en-IN')}` : 'Not Calculated'}
                 {enquiry.finalQuotation ? ` | Quote: ₹${enquiry.finalQuotation.toLocaleString('en-IN')}` : ''}
               </p>
+              {enquiry.driverName && (
+                <div className="pt-1.5 mt-1.5 border-t border-[#E2D6C3] text-[11px] text-[#211A14]">
+                  <span className="font-semibold text-emerald-700">{enquiry.assignmentType || 'Assigned'}:</span>{' '}
+                  {enquiry.driverName} ({enquiry.driverMobile}) · {enquiry.assignedVehicleModel} [
+                  <span className="font-bold">{enquiry.carRegistrationNumber}</span>]
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Genuine & Workflow Controls */}
-          <div className="p-5 rounded-2xl border border-[#E2D6C3] bg-white space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#C49A65]" />
-                <h4 className="font-display font-bold text-base text-[#211A14]">
-                  Genuine Verification & Workflow
-                </h4>
-                {Boolean(enquiry.isGenuine) && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    Verified Genuine
-                  </span>
-                )}
-              </div>
+          {/* Workflow Section Tabs */}
+          <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[#FAF6F0] border border-[#E2D6C3]">
+            {(
+              [
+                ['workflow', 'Workflow & Rates', ClipboardList],
+                ['assignment', 'Driver & Vendor Assignment', Car],
+                ['billing', 'Billing & Duty Slips', Receipt],
+                ['history', `Status & Follow-Up History (${history.length})`, Clock],
+              ] as const
+            ).map(([tabId, label, Icon]) => (
+              <button
+                key={tabId}
+                type="button"
+                onClick={() => setActiveTab(tabId)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  activeTab === tabId
+                    ? 'bg-[#211A14] text-[#FAF6F0] shadow-sm'
+                    : 'text-[#493323] hover:bg-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 text-[#C49A65]" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
 
-              {!enquiry.isGenuine && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleMarkGenuine}
-                  className="px-4 py-2 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-                >
-                  MARK AS GENUINE
-                </button>
-              )}
-            </div>
+          {activeTab === 'workflow' && (
+            <div className="space-y-5">
+              {/* Workflow & Follow-Up Controls */}
+              <div className="p-5 rounded-2xl border border-[#E2D6C3] bg-white space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-[#C49A65]" />
+                    <h4 className="font-display font-bold text-base text-[#211A14]">
+                      Booking Workflow & Follow-Up
+                    </h4>
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="block text-xs">
-                <span className="font-semibold text-slate-600 block mb-1">Workflow Status</span>
-                <select
-                  value={workflowStatus}
-                  onChange={(e) => setWorkflowStatus(e.target.value as WorkflowStatus)}
-                  className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 text-xs bg-white"
-                >
-                  {WORKFLOW_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                  {enquiry.status === 'Confirmed' && <option value="Confirmed">Confirmed</option>}
-                </select>
-              </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="block text-xs">
+                    <span className="font-semibold text-slate-600 block mb-1">Workflow Status</span>
+                    <select
+                      value={workflowStatus}
+                      onChange={(e) => setWorkflowStatus(e.target.value as WorkflowStatus)}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 text-xs bg-white"
+                    >
+                      {WORKFLOW_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
               <label className="block text-xs">
                 <span className="font-semibold text-slate-600 block mb-1">Follow-up Date</span>
@@ -682,7 +933,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                       </label>
                       <button
                         type="button"
-                        disabled={busy || !enquiry.isGenuine}
+                        disabled={busy}
                         onClick={handleGenerateQuotation}
                         className="px-4 py-2 rounded-xl bg-[#C49A65] hover:bg-orange-600 disabled:opacity-45 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                       >
@@ -690,11 +941,6 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                         <span>Generate Quotation</span>
                       </button>
                     </div>
-                    {!enquiry.isGenuine && (
-                      <p className="text-[11px] text-amber-700">
-                        Mark this enquiry as Genuine above to generate a formal Quotation.
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
@@ -761,26 +1007,544 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
               </div>
             )}
           </div>
+            </div>
+          )}
 
-          {/* Status History */}
-          {history.length > 0 && (
-            <div className="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E2D6C3] space-y-2">
-              <h4 className="font-display font-bold text-xs uppercase tracking-wider text-slate-500">
-                Status & Follow-up History
-              </h4>
-              <div className="space-y-1.5 text-xs">
-                {history.map((h) => (
-                  <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 text-slate-700">
-                    <span>
-                      <strong>{h.newStatus}</strong>
-                      {h.previousStatus ? ` (from ${h.previousStatus})` : ''} — {h.remarks}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {h.changedBy} · {new Date(h.changedAt).toLocaleString()}
-                    </span>
-                  </div>
-                ))}
+          {/* TAB 2: DRIVER & VENDOR ASSIGNMENT */}
+          {activeTab === 'assignment' && (
+            <form
+              onSubmit={handleSaveAssignment}
+              className="p-5 rounded-2xl border border-[#E2D6C3] bg-white space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-[#C49A65]" />
+                  <h4 className="font-display font-bold text-base text-[#211A14]">
+                    Driver & Vendor Assignment
+                  </h4>
+                </div>
+                <div className="inline-flex rounded-xl border border-[#E2D6C3] p-1 bg-[#FAF6F0]">
+                  {(['Assign Driver', 'Assign Vendor'] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setAssignmentType(type)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                        assignmentType === type
+                          ? 'bg-[#211A14] text-[#FAF6F0]'
+                          : 'text-[#493323] hover:bg-white'
+                      }`}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <label className="block">
+                  <span className="font-semibold text-slate-600 block mb-1">
+                    {assignmentType === 'Assign Vendor' ? 'Vendor / Driver Name *' : 'Driver Name *'}
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter driver or vendor name"
+                    value={driverName}
+                    onChange={(e) => setDriverName(e.target.value)}
+                    className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="font-semibold text-slate-600 block mb-1">
+                    Driver Contact Number *
+                  </span>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="10-digit mobile number"
+                    value={driverMobile}
+                    onChange={(e) => setDriverMobile(e.target.value)}
+                    className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="font-semibold text-slate-600 block mb-1">
+                    Car Model / Name *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    list="carinn-fleet-models"
+                    placeholder="Select or type car model"
+                    value={assignedVehicleModel}
+                    onChange={(e) => setAssignedVehicleModel(e.target.value)}
+                    className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+                  />
+                  <datalist id="carinn-fleet-models">
+                    {FLEET_MODELS.map((m) => (
+                      <option key={m} value={m} />
+                    ))}
+                  </datalist>
+                </label>
+
+                <label className="block">
+                  <span className="font-semibold text-slate-600 block mb-1">
+                    Car Registration Number *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. MH 01 AB 1234"
+                    value={carRegistrationNumber}
+                    onChange={(e) => setCarRegistrationNumber(e.target.value.toUpperCase())}
+                    className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white uppercase"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                {enquiry.driverName ? (
+                  <p className="text-xs text-emerald-700 font-semibold">
+                    Current: {enquiry.assignmentType || 'Assigned'} · {enquiry.driverName} (
+                    {enquiry.driverMobile}) · {enquiry.assignedVehicleModel} [
+                    {enquiry.carRegistrationNumber}]
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-500">No driver or vendor assigned yet.</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-4 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Save {assignmentType}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* TAB 3: BILLING & DRIVER DUTY SLIPS */}
+          {activeTab === 'billing' && (
+            <div className="space-y-5">
+              {/* Billing Section */}
+              <form
+                onSubmit={handleSaveBilling}
+                className="p-5 rounded-2xl border border-[#E2D6C3] bg-white space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Receipt className="w-5 h-5 text-[#C49A65]" />
+                    <h4 className="font-display font-bold text-base text-[#211A14]">
+                      Trip Billing & Invoice
+                    </h4>
+                  </div>
+                  {billing && (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF6F0] border border-[#E2D6C3] text-[#211A14]">
+                      Invoice: {billing.invoiceNumber}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Base Charge (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={baseCharge}
+                      onChange={(e) => setBaseCharge(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Extra KM (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={extraKmCharge}
+                      onChange={(e) => setExtraKmCharge(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Extra Hours (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={extraHourCharge}
+                      onChange={(e) => setExtraHourCharge(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Toll & Parking (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={tollParking}
+                      onChange={(e) => setTollParking(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Other Charges (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={otherCharges}
+                      onChange={(e) => setOtherCharges(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Discount (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={billingDiscount}
+                      onChange={(e) => setBillingDiscount(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Tax / GST (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={taxAmount}
+                      onChange={(e) => setTaxAmount(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Paid Amount (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={paidAmount}
+                      onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end text-xs">
+                  <label className="block">
+                    <span className="font-semibold text-slate-600 block mb-1">Payment Status</span>
+                    <select
+                      value={paymentStatus}
+                      onChange={(e) =>
+                        setPaymentStatus(e.target.value as 'Pending' | 'Partial' | 'Paid')
+                      }
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 bg-white"
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Partial">Partial</option>
+                      <option value="Paid">Paid</option>
+                    </select>
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="font-semibold text-slate-600 block mb-1">Billing Notes</span>
+                    <input
+                      type="text"
+                      placeholder="Invoice / payment remarks"
+                      value={billingNotes}
+                      onChange={(e) => setBillingNotes(e.target.value)}
+                      className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                  </label>
+                </div>
+
+                <div className="pt-3 border-t border-[#E2D6C3] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">
+                      Balance Due: ₹{Math.max(0, calculatedInvoiceTotal - paidAmount).toLocaleString('en-IN')}
+                    </p>
+                    <p className="text-base font-bold text-[#211A14]">
+                      Invoice Total: ₹{calculatedInvoiceTotal.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-4 py-2.5 rounded-xl bg-[#211A14] hover:bg-[#493323] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Save Billing
+                  </button>
+                </div>
+              </form>
+
+              {/* Driver Duty Slips Section */}
+              <div className="p-5 rounded-2xl border border-[#E2D6C3] bg-[#FAF6F0] space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-[#C49A65]" />
+                    <h4 className="font-display font-bold text-base text-[#211A14]">
+                      Driver Duty Slips
+                    </h4>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500">
+                    {dutySlips.length} slip(s) attached
+                  </span>
+                </div>
+
+                <form onSubmit={handleCreateDutySlip} className="p-4 rounded-xl bg-white border border-[#E2D6C3] space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">Driver Name *</span>
+                      <input
+                        type="text"
+                        required
+                        value={slipDriverName}
+                        onChange={(e) => setSlipDriverName(e.target.value)}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">Vehicle Number *</span>
+                      <input
+                        type="text"
+                        required
+                        value={slipVehicleNumber}
+                        onChange={(e) => setSlipVehicleNumber(e.target.value.toUpperCase())}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2 uppercase"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">Driver Signature / Name</span>
+                      <input
+                        type="text"
+                        placeholder="Signed by driver"
+                        value={driverSignature}
+                        onChange={(e) => setDriverSignature(e.target.value)}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">Start KM</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={startKm}
+                        onChange={(e) => setStartKm(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">End KM</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={endKm}
+                        onChange={(e) => setEndKm(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                      />
+                    </label>
+                    <div className="flex flex-col justify-end">
+                      <div className="rounded-xl bg-[#FAF6F0] border border-[#E2D6C3] px-3 py-2 font-semibold text-[#211A14]">
+                        Total KM: {Math.max(0, endKm - startKm)} km
+                      </div>
+                    </div>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">Start Time</span>
+                      <input
+                        type="time"
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">End Time</span>
+                      <input
+                        type="time"
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                        className="w-full rounded-xl border border-[#E2D6C3] px-3 py-2"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="font-semibold text-slate-600 block mb-1">
+                        Attach Slip (Image / PDF)
+                      </span>
+                      <label className="flex items-center gap-2 rounded-xl border border-dashed border-[#C49A65] px-3 py-2 cursor-pointer hover:bg-[#FAF6F0]">
+                        <Upload className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
+                        <span className="truncate text-slate-600">
+                          {attachmentName || 'Choose file (max 2MB)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={handleSlipFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={driverVerified}
+                        onChange={(e) => setDriverVerified(e.target.checked)}
+                        className="rounded border-[#C49A65]"
+                      />
+                      <span className="font-semibold text-slate-700">Driver Verified</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Duty slip remarks (optional)"
+                      value={slipRemarks}
+                      onChange={(e) => setSlipRemarks(e.target.value)}
+                      className="flex-1 min-w-[180px] rounded-xl border border-[#E2D6C3] px-3 py-2"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="px-4 py-2 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold cursor-pointer"
+                    >
+                      Create Duty Slip
+                    </button>
+                  </div>
+                </form>
+
+                {dutySlips.length > 0 && (
+                  <div className="space-y-2">
+                    {dutySlips.map((slip) => (
+                      <div
+                        key={slip.id}
+                        className="p-3 rounded-xl bg-white border border-[#E2D6C3] flex flex-wrap items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-[#211A14]">
+                            {slip.slipNumber} · {slip.driverName} ({slip.vehicleNumber})
+                          </p>
+                          <p className="text-slate-600">
+                            KM: {slip.startKm} → {slip.endKm} ({slip.totalKm} km) · Time:{' '}
+                            {slip.startTime || '—'} to {slip.endTime || '—'}
+                            {slip.driverVerified ? ' · Driver Verified' : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setViewingSlip(slip)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2D6C3] hover:bg-[#FAF6F0] font-semibold cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-[#C49A65]" />
+                            <span>View Slip</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteDutySlip(slip.id)}
+                            className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                            title="Delete Duty Slip"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {viewingSlip && (
+                  <div className="p-4 rounded-xl bg-white border-2 border-[#C49A65] space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <p className="font-bold text-[#211A14]">
+                        Duty Slip Preview — {viewingSlip.slipNumber}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setViewingSlip(null)}
+                        className="text-slate-500 hover:text-[#211A14] font-semibold cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <p>
+                      Driver: <strong>{viewingSlip.driverName}</strong> | Vehicle:{' '}
+                      <strong>{viewingSlip.vehicleNumber}</strong> | Signature:{' '}
+                      <strong>{viewingSlip.driverSignature || 'N/A'}</strong>
+                    </p>
+                    <p>
+                      Reading: {viewingSlip.startKm} km → {viewingSlip.endKm} km (Total{' '}
+                      {viewingSlip.totalKm} km) | Timing: {viewingSlip.startTime || '—'} –{' '}
+                      {viewingSlip.endTime || '—'}
+                    </p>
+                    {viewingSlip.attachmentData && (
+                      <div className="pt-2">
+                        {viewingSlip.attachmentData.startsWith('data:image/') ? (
+                          <img
+                            src={viewingSlip.attachmentData}
+                            alt={viewingSlip.attachmentName || 'Duty slip attachment'}
+                            className="max-h-64 rounded-lg border border-[#E2D6C3]"
+                          />
+                        ) : (
+                          <a
+                            href={viewingSlip.attachmentData}
+                            download={viewingSlip.attachmentName || `${viewingSlip.slipNumber}.pdf`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#211A14] text-white font-semibold"
+                          >
+                            Download {viewingSlip.attachmentName || 'Duty Slip'}
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: UNIFIED STATUS & FOLLOW-UP HISTORY */}
+          {activeTab === 'history' && (
+            <div className="p-5 rounded-2xl bg-[#FAF6F0] border border-[#E2D6C3] space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-display font-bold text-sm text-[#211A14]">
+                  Status & Follow-Up History
+                </h4>
+                <span className="text-[11px] text-slate-500">
+                  Unified chronological audit & follow-up timeline
+                </span>
+              </div>
+              {history.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">
+                  No status changes or follow-up logs recorded yet.
+                </p>
+              ) : (
+                <div className="space-y-2.5 text-xs max-h-96 overflow-y-auto pr-1">
+                  {history.map((h) => (
+                    <div
+                      key={h.id}
+                      className="p-3 rounded-xl bg-white border border-[#E2D6C3] flex flex-wrap items-start justify-between gap-2 text-slate-700"
+                    >
+                      <div className="space-y-0.5">
+                        <p>
+                          <strong className="text-[#211A14]">{h.newStatus}</strong>
+                          {h.previousStatus && h.previousStatus !== h.newStatus
+                            ? ` (from ${h.previousStatus})`
+                            : ''}
+                          {h.followUpDate ? (
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold">
+                              Follow-Up: {h.followUpDate}
+                            </span>
+                          ) : null}
+                        </p>
+                        {h.remarks && <p className="text-slate-600">{h.remarks}</p>}
+                      </div>
+                      <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                        {h.changedBy} · {new Date(h.changedAt).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

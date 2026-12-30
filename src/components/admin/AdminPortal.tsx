@@ -16,7 +16,6 @@ import {
   Plus,
   Search,
   Settings,
-  ShieldCheck,
   Trash2,
   Users,
   XCircle,
@@ -53,10 +52,10 @@ type AdminSection =
 type BookingSubTab =
   | 'all'
   | 'new'
-  | 'genuine'
+  | 'approved'
   | 'quotations'
   | 'confirmed'
-  | 'cancelled';
+  | 'rejected';
 
 const CONTACT_STATUS_OPTIONS: EnquiryStatus[] = [
   'New',
@@ -106,7 +105,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     stats: {
       totalEnquiries: number;
       newEnquiries: number;
-      genuineEnquiries: number;
+      approvedEnquiries?: number;
+      rejectedEnquiries?: number;
       quotationsSent: number;
       confirmedBookings: number;
       cancelledBookings: number;
@@ -208,7 +208,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         stats: {
           totalEnquiries: filtered.length,
           newEnquiries: filtered.filter((b) => b.status === 'New').length,
-          genuineEnquiries: 0,
+          approvedEnquiries: filtered.filter((b) => String(b.status) === 'Approved').length,
+          rejectedEnquiries: filtered.filter((b) => String(b.status) === 'Rejected').length,
           quotationsSent: 0,
           confirmedBookings: confirmedCount,
           cancelledBookings: filtered.filter((b) => b.status === 'Cancelled').length,
@@ -256,16 +257,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
       const statusOverride =
         bookingSubTab === 'new'
           ? 'New'
-          : bookingSubTab === 'cancelled'
-          ? 'Cancelled'
+          : bookingSubTab === 'approved'
+          ? 'Approved'
+          : bookingSubTab === 'rejected'
+          ? 'Rejected'
           : enqStatus;
-      const genuineOnly = bookingSubTab === 'genuine' ? 'true' : '';
       const res = await api.v2Enquiries({
         search: enqSearch,
         city: enqCity,
         vehicle: enqVehicle,
         status: statusOverride,
-        genuineOnly,
         from: enqFrom,
         to: enqTo,
         page: enqPage,
@@ -279,8 +280,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
       const statusOverride =
         bookingSubTab === 'new'
           ? 'New'
-          : bookingSubTab === 'cancelled'
-          ? 'Cancelled'
+          : bookingSubTab === 'approved'
+          ? 'Approved'
+          : bookingSubTab === 'rejected'
+          ? 'Rejected'
           : enqStatus;
       const q = enqSearch.trim().toLowerCase();
       const filtered = bookingEnquiries.filter((b) => {
@@ -483,13 +486,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const statusBadge = (st: string, isGenuine?: number | boolean) => {
+  const statusBadge = (st: string) => {
     const base = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1';
-    if (st === 'Confirmed' || st === 'Approved') return `${base} bg-emerald-100 text-emerald-800`;
-    if (st === 'Genuine') return `${base} bg-teal-100 text-teal-800`;
-    if (st === 'Cancelled' || st === 'Rejected') return `${base} bg-red-100 text-red-800`;
-    if (st === 'Quotation Sent' || st === 'Quotation Pending') return `${base} bg-orange-100 text-orange-800`;
-    if (isGenuine) return `${base} bg-teal-50 text-teal-700 border border-teal-200`;
+    if (st === 'Approved' || st === 'Confirmed') return `${base} bg-emerald-100 text-emerald-800`;
+    if (st === 'Contacted') return `${base} bg-blue-100 text-blue-800`;
+    if (st === 'Clarification / Pending Confirmation') return `${base} bg-amber-100 text-amber-800`;
+    if (st === 'Rejected' || st === 'Cancelled') return `${base} bg-red-100 text-red-800`;
     return `${base} bg-slate-100 text-slate-700`;
   };
 
@@ -590,7 +592,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                   Operations Dashboard
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Live Turso metrics across enquiries, genuine verification, quotations, and confirmed bookings.
+                  Live Turso metrics across enquiries, workflow approvals, quotations, and confirmed bookings.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -661,7 +663,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                   {[
                     { label: 'Total Enquiries', value: dashData.stats.totalEnquiries },
                     { label: 'New Enquiries', value: dashData.stats.newEnquiries },
-                    { label: 'Genuine Enquiries', value: dashData.stats.genuineEnquiries, accent: 'text-teal-700' },
+                    { label: 'Approved', value: dashData.stats.approvedEnquiries ?? 0, accent: 'text-emerald-700' },
                     { label: 'Quotations Sent', value: dashData.stats.quotationsSent },
                     { label: 'Confirmed Bookings', value: dashData.stats.confirmedBookings, accent: 'text-[#10B981]' },
                     { label: 'Cancelled Bookings', value: dashData.stats.cancelledBookings, accent: 'text-red-600' },
@@ -718,7 +720,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                                 {e.pickupCity || e.pickupLocation || 'TBD'} → {e.dropLocation || 'TBD'}
                               </p>
                             </div>
-                            <span className={statusBadge(e.status, e.isGenuine)}>{e.status}</span>
+                            <span className={statusBadge(e.status)}>{e.status}</span>
                           </div>
                         ))}
                       </div>
@@ -765,7 +767,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                   Booking Management
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Manage enquiries, mark genuine leads, calculate city rates, send quotations, and convert to bookings.
+                  Manage enquiries, update workflow status, assign drivers/vendors, calculate city rates, and handle billing.
                 </p>
               </div>
               <div className="flex items-center gap-2.5">
@@ -794,10 +796,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                 [
                   ['all', 'All Enquiries'],
                   ['new', 'New Enquiries'],
-                  ['genuine', 'Genuine Enquiries'],
+                  ['approved', 'Approved'],
                   ['quotations', 'Quotations'],
                   ['confirmed', 'Confirmed Bookings'],
-                  ['cancelled', 'Cancelled Bookings'],
+                  ['rejected', 'Rejected'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -966,14 +968,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                     {[
                       'New',
                       'Contacted',
-                      'Genuine',
-                      'Quotation Pending',
-                      'Quotation Sent',
-                      'Negotiation',
+                      'Clarification / Pending Confirmation',
                       'Approved',
-                      'Confirmed',
                       'Rejected',
-                      'Cancelled',
                     ].map((s) => (
                       <option key={s} value={s}>
                         {s}
@@ -1079,8 +1076,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                                 <p className="text-slate-500">{e.pickupTime || '—'}</p>
                               </td>
                               <td className="px-4 py-3">
-                                <p className="font-medium">{e.vehicleCategory || e.vehicleName}</p>
+                                <p className="font-medium">{e.assignedVehicleModel || e.vehicleCategory || e.vehicleName}</p>
                                 <p className="text-slate-500">{e.serviceType || e.packageTitle}</p>
+                                {e.driverName && (
+                                  <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                                    {e.assignmentType || 'Assigned'}: {e.driverName} · {e.carRegistrationNumber}
+                                  </p>
+                                )}
                               </td>
                               <td className="px-4 py-3 font-bold text-emerald-700 whitespace-nowrap">
                                 {e.finalQuotation
@@ -1090,8 +1092,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                                   : '—'}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className={statusBadge(e.status, e.isGenuine)}>
-                                  {Boolean(e.isGenuine) && <ShieldCheck className="w-3 h-3" />}
+                                <span className={statusBadge(e.status)}>
                                   {e.status}
                                 </span>
                               </td>

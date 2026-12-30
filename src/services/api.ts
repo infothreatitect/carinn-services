@@ -1,10 +1,12 @@
 import {
+  BookingBillingRecord,
   BookingDraft,
   BookingEnquiry,
   CityWithRates,
   ConfirmedBookingRecord,
   ContactEnquiry,
   CustomerRecord,
+  DriverDutySlipRecord,
   DutyPackage,
   EnquiryStatus,
   EnquiryV2,
@@ -139,8 +141,9 @@ export const api = {
       stats: {
         totalEnquiries: number;
         newEnquiries: number;
-        genuineEnquiries: number;
         quotationsSent: number;
+        approvedEnquiries?: number;
+        rejectedEnquiries?: number;
         confirmedBookings: number;
         cancelledBookings: number;
         totalCustomers: number;
@@ -186,18 +189,14 @@ export const api = {
       }>;
       quotations: QuotationRecord[];
       confirmedBooking: ConfirmedBookingRecord | null;
+      billing: BookingBillingRecord | null;
+      dutySlips: DriverDutySlipRecord[];
     }>(`/api/admin/v2/enquiries/${id}`),
 
   v2CreateEnquiry: (payload: Record<string, unknown>) =>
     request<EnquiryV2>('/api/admin/v2/enquiries', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
-
-  v2MarkGenuine: (id: string, remarks: string, followUpDate = '') =>
-    request<EnquiryV2>(`/api/admin/v2/enquiries/${id}/genuine`, {
-      method: 'POST',
-      body: JSON.stringify({ remarks, followUpDate }),
     }),
 
   v2UpdateWorkflow: (
@@ -207,6 +206,67 @@ export const api = {
     request<EnquiryV2>(`/api/admin/v2/enquiries/${id}/workflow`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+
+  v2AssignDriverVendor: (
+    id: string,
+    payload: {
+      assignmentType: 'Assign Driver' | 'Assign Vendor';
+      driverName: string;
+      driverMobile: string;
+      assignedVehicleModel: string;
+      carRegistrationNumber: string;
+    }
+  ) =>
+    request<EnquiryV2>(`/api/admin/v2/enquiries/${id}/assignment`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  v2SaveBilling: (
+    id: string,
+    payload: {
+      baseCharge: number;
+      extraKmCharge: number;
+      extraHourCharge: number;
+      tollParking: number;
+      otherCharges: number;
+      discount: number;
+      taxAmount: number;
+      paidAmount: number;
+      paymentStatus: 'Pending' | 'Partial' | 'Paid';
+      notes?: string;
+    }
+  ) =>
+    request<BookingBillingRecord>(`/api/admin/v2/enquiries/${id}/billing`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  v2CreateDutySlip: (
+    id: string,
+    payload: {
+      driverName: string;
+      vehicleNumber: string;
+      startKm: number;
+      endKm: number;
+      startTime: string;
+      endTime: string;
+      driverVerified: boolean;
+      driverSignature: string;
+      attachmentName?: string;
+      attachmentData?: string;
+      remarks?: string;
+    }
+  ) =>
+    request<DriverDutySlipRecord>(`/api/admin/v2/enquiries/${id}/duty-slips`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  v2DeleteDutySlip: (slipId: string) =>
+    request<{ ok: boolean }>(`/api/admin/v2/duty-slips/${slipId}`, {
+      method: 'DELETE',
     }),
 
   v2ApplyPricing: (

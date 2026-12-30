@@ -71,16 +71,30 @@
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 
-/* Hide scrollbars cleanly across the site while preserving scroll */
+/* Styled visible scrollbars for data tables, workflow boards, and lists */
 html,
 body,
-* {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.overflow-x-auto,
+.overflow-y-auto {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 154, 101, 0.75) rgba(233, 211, 179, 0.25);
 }
 
-html::-webkit-scrollbar,
-body::-webkit-scrollbar,
-*::-webkit-scrollbar {
-  display: none;
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(233, 211, 179, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 154, 101, 0.7);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c49a65;
 }

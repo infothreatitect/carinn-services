@@ -754,7 +754,16 @@ app.get('/api/bookings/:id/audit', requireAdmin, asyncHandler(async (req, res) =
 
 app.patch('/api/bookings/:id/status', requireAdmin, asyncHandler(async (req, res) => {
   const { status } = req.body || {};
-  const valid = ['New', 'Contacted', 'Pending', 'Confirmed', 'Cancelled'];
+  const valid = [
+    'New',
+    'Contacted',
+    'Clarification / Pending Confirmation',
+    'Approved',
+    'Rejected',
+    'Pending',
+    'Confirmed',
+    'Cancelled',
+  ];
   if (!valid.includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }

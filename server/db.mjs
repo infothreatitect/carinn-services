@@ -304,6 +304,45 @@ export function initDatabase() {
         cancelledAt TEXT,
         cancellationReason TEXT
       );
+
+      CREATE TABLE IF NOT EXISTS booking_billing (
+        id TEXT PRIMARY KEY,
+        bookingId TEXT UNIQUE NOT NULL,
+        invoiceNumber TEXT UNIQUE NOT NULL,
+        baseCharge REAL NOT NULL DEFAULT 0,
+        extraKmCharge REAL NOT NULL DEFAULT 0,
+        extraHourCharge REAL NOT NULL DEFAULT 0,
+        tollParking REAL NOT NULL DEFAULT 0,
+        otherCharges REAL NOT NULL DEFAULT 0,
+        discount REAL NOT NULL DEFAULT 0,
+        taxAmount REAL NOT NULL DEFAULT 0,
+        totalAmount REAL NOT NULL DEFAULT 0,
+        paidAmount REAL NOT NULL DEFAULT 0,
+        paymentStatus TEXT NOT NULL DEFAULT 'Pending',
+        notes TEXT,
+        updatedBy TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS driver_duty_slips (
+        id TEXT PRIMARY KEY,
+        bookingId TEXT NOT NULL,
+        slipNumber TEXT UNIQUE NOT NULL,
+        driverName TEXT NOT NULL,
+        vehicleNumber TEXT NOT NULL,
+        startKm REAL NOT NULL DEFAULT 0,
+        endKm REAL NOT NULL DEFAULT 0,
+        totalKm REAL NOT NULL DEFAULT 0,
+        startTime TEXT,
+        endTime TEXT,
+        driverVerified INTEGER NOT NULL DEFAULT 0,
+        driverSignature TEXT,
+        attachmentName TEXT,
+        attachmentData TEXT,
+        remarks TEXT,
+        createdBy TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      );
     `);
 
     try {
@@ -331,6 +370,13 @@ export function initDatabase() {
       'quotationId TEXT',
       'confirmedBookingId TEXT',
       'customerId TEXT',
+      'assignmentType TEXT',
+      'driverName TEXT',
+      'driverMobile TEXT',
+      'assignedVehicleModel TEXT',
+      'carRegistrationNumber TEXT',
+      'assignedAt TEXT',
+      'assignedBy TEXT',
     ];
     for (const colDef of bookingColumns) {
       try {

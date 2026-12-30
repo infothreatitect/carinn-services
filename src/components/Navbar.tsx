@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, Phone, Smartphone, X } from 'lucide-react';
+import { Menu, Phone, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { useApp } from '../context/AppContext';
 
@@ -9,7 +9,6 @@ export type DesktopPage = 'home' | 'fleet' | 'packages' | 'about' | 'contact';
 interface NavbarProps {
   currentPage: DesktopPage;
   onNavigate: (page: DesktopPage) => void;
-  onSwitchToMobileApp: () => void;
 }
 
 const BASE_URL = import.meta.env.BASE_URL;
@@ -25,7 +24,6 @@ const NAV_LINKS: { label: string; page: DesktopPage; href: string }[] = [
 export const Navbar: React.FC<NavbarProps> = ({
   currentPage,
   onNavigate,
-  onSwitchToMobileApp,
 }) => {
   const { settings } = useApp();
   const [scrolled, setScrolled] = useState(false);
@@ -85,16 +83,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={onSwitchToMobileApp}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-[#E9D3B3] border border-[#C49A65]/35 hover:bg-[#C49A65]/15 transition-colors cursor-pointer"
-            title="Preview Dedicated Mobile App Experience"
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>Mobile App</span>
-          </button>
-
           <a
             href={`tel:+91${settings.phone.replace(/^0/, '')}`}
             className="gold-glow-btn inline-flex items-center gap-1.5 sm:gap-2 px-2.5 min-[375px]:px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold text-[11px] min-[375px]:text-xs sm:text-sm tracking-wide whitespace-nowrap shrink-0"
@@ -147,16 +135,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </a>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => {
-                  setTabletMenuOpen(false);
-                  onSwitchToMobileApp();
-                }}
-                className="sm:hidden mt-1 px-4 py-2.5 rounded-xl text-left text-sm font-medium text-[#E9D3B3] border border-[#C49A65]/35 cursor-pointer"
-              >
-                Switch to Mobile App View
-              </button>
             </div>
           </motion.div>
         )}

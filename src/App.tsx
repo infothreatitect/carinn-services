@@ -12,10 +12,9 @@ import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { BookingModal } from './components/BookingModal';
 import { VehicleDetailsModal } from './components/VehicleDetailsModal';
-import { MobileAppShell } from './components/mobile/MobileAppShell';
 import { AdminPortal } from './components/admin/AdminPortal';
 
-type ViewMode = 'desktop' | 'mobile' | 'admin';
+type ViewMode = 'desktop' | 'admin';
 
 const PAGE_PATHS: Record<DesktopPage, string> = {
   home: '/',
@@ -104,24 +103,11 @@ const MainRouter: React.FC = () => {
     );
   }
 
-  if (viewMode === 'mobile') {
-    return (
-      <MobileAppShell
-        onSwitchToDesktop={() => {
-          setViewMode('desktop');
-        }}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF6F0] text-[#211A14] overflow-x-hidden">
       <Navbar
         currentPage={currentPage}
         onNavigate={navigateTo}
-        onSwitchToMobileApp={() => {
-          setViewMode('mobile');
-        }}
       />
 
       <main className="flex-1">

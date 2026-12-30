@@ -83,14 +83,11 @@ export interface WebsiteSettings {
 export type WorkflowStatus =
   | 'New'
   | 'Contacted'
-  | 'Genuine'
-  | 'Quotation Pending'
-  | 'Quotation Sent'
-  | 'Negotiation'
+  | 'Clarification / Pending Confirmation'
   | 'Approved'
-  | 'Confirmed'
-  | 'Rejected'
-  | 'Cancelled';
+  | 'Rejected';
+
+export type AssignmentType = 'Assign Driver' | 'Assign Vendor';
 
 export interface EnquiryV2 extends Omit<BookingEnquiry, 'status'> {
   status: WorkflowStatus;
@@ -104,14 +101,57 @@ export interface EnquiryV2 extends Omit<BookingEnquiry, 'status'> {
   extraHourRate?: number | null;
   estimatedAmount?: number | null;
   finalQuotation?: number | null;
-  isGenuine?: number | boolean;
-  markedGenuineBy?: string | null;
-  markedGenuineAt?: string | null;
   internalNotes?: string | null;
   followUpDate?: string | null;
   quotationId?: string | null;
   confirmedBookingId?: string | null;
   customerId?: string | null;
+  assignmentType?: AssignmentType | null;
+  driverName?: string | null;
+  driverMobile?: string | null;
+  assignedVehicleModel?: string | null;
+  carRegistrationNumber?: string | null;
+  assignedAt?: string | null;
+  assignedBy?: string | null;
+}
+
+export interface BookingBillingRecord {
+  id: string;
+  bookingId: string;
+  invoiceNumber: string;
+  baseCharge: number;
+  extraKmCharge: number;
+  extraHourCharge: number;
+  tollParking: number;
+  otherCharges: number;
+  discount: number;
+  taxAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  paymentStatus: 'Pending' | 'Partial' | 'Paid';
+  notes: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface DriverDutySlipRecord {
+  id: string;
+  bookingId: string;
+  slipNumber: string;
+  driverName: string;
+  vehicleNumber: string;
+  startKm: number;
+  endKm: number;
+  totalKm: number;
+  startTime: string;
+  endTime: string;
+  driverVerified: boolean;
+  driverSignature: string;
+  attachmentName: string;
+  attachmentData: string;
+  remarks: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface CityRateRecord {
