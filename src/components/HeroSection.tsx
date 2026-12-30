@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { Calendar, Clock, Compass, MapPin, Navigation, Search, ArrowRight } from 'lucide-react';
+import { Calendar, ChevronDown, Clock, Compass, MapPin, Navigation, Search, ArrowRight } from 'lucide-react';
 import { HERO_IMAGE_PATH } from '../data/brandData';
 import { useApp } from '../context/AppContext';
 import { JourneyType } from '../types';
@@ -30,8 +30,34 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
   const [pickupTime, setPickupTime] = useState('');
   const [journeyType, setJourneyType] = useState<JourneyType>('City Travel');
 
+  const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const timeInputRef = useRef<HTMLInputElement | null>(null);
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+
+  const openNativePicker = (input: HTMLInputElement | null) => {
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    try {
+      const pickerInput = input as HTMLInputElement & { showPicker?: () => void };
+      if (typeof pickerInput.showPicker === 'function') {
+        pickerInput.showPicker();
+      }
+    } catch {
+      // Fallback: native input focus/click behavior handles browsers without showPicker()
+    }
+  };
+
   const handleSearchRide = (e: React.FormEvent) => {
     e.preventDefault();
+    const hasCompleteJourney =
+      pickupLocation.trim().length > 0 &&
+      dropLocation.trim().length > 0 &&
+      pickupDate.trim().length > 0 &&
+      pickupTime.trim().length > 0;
     openBookingModal(
       {
         pickupLocation,
@@ -40,7 +66,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
         pickupTime,
         journeyType,
       },
-      2
+      hasCompleteJourney ? 2 : 1
     );
   };
 
@@ -77,7 +103,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
           <img
             src={HERO_IMAGE_PATH}
             alt="Luxury black executive sedan at golden hour"
-            className="w-full h-full object-cover object-[65%_center] md:object-[62%_55%]"
+            className="w-full h-full object-cover object-[58%_60%] md:object-[center_58%]"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#211A14]/80 via-[#211A14]/35 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#211A14]/85 via-transparent to-[#211A14]/25" />
@@ -173,7 +199,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
           className="glass-ivory rounded-3xl p-4 sm:p-5 lg:p-6 shadow-[0_24px_60px_-15px_rgba(33,26,20,0.35)]"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 items-end">
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
                 <MapPin className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Pickup Location
@@ -187,7 +213,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
                 <Navigation className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Drop Location
@@ -201,48 +227,56 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
                 <Calendar className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Pickup Date
               </span>
               <input
+                ref={dateInputRef}
                 type="date"
+                min={todayStr}
                 value={pickupDate}
+                onClick={() => openNativePicker(dateInputRef.current)}
                 onChange={(e) => setPickupDate(e.target.value)}
-                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
                 <Clock className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Pickup Time
               </span>
               <input
+                ref={timeInputRef}
                 type="time"
                 value={pickupTime}
+                onClick={() => openNativePicker(timeInputRef.current)}
                 onChange={(e) => setPickupTime(e.target.value)}
-                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#493323] flex items-center gap-1.5 whitespace-nowrap">
                 <Compass className="w-3.5 h-3.5 text-[#C49A65] shrink-0" />
                 Journey Type
               </span>
-              <select
-                value={journeyType}
-                onChange={(e) => setJourneyType(e.target.value as JourneyType)}
-                className="w-full h-[44px] rounded-xl bg-white/85 border border-[#C49A65]/30 px-3.5 text-sm text-[#211A14] focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
-              >
-                {JOURNEY_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={journeyType}
+                  onChange={(e) => setJourneyType(e.target.value as JourneyType)}
+                  className="w-full h-[44px] appearance-none rounded-xl bg-white/85 border border-[#C49A65]/30 pl-3.5 pr-9 text-sm text-[#211A14] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/50"
+                >
+                  {JOURNEY_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[#817466] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+              </div>
             </label>
 
             <motion.button
