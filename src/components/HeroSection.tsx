@@ -189,8 +189,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
         </motion.div>
       </motion.div>
 
-      {/* Compact Frosted-Glass Horizontal Booking Search Panel anchored at bottom of Hero */}
-      <div className="relative z-20 max-w-5xl mx-auto w-full px-4 sm:px-6 -mb-7 sm:-mb-9">
+      {/* Compact Frosted-Glass Horizontal Booking Search Panel inside bottom of Hero */}
+      <div className="relative z-20 max-w-5xl mx-auto w-full px-4 sm:px-6 pb-5 sm:pb-7">
         <motion.form
           onSubmit={handleSearchRide}
           initial={prefersReduced ? false : { opacity: 0, y: 20 }}
