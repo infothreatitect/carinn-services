@@ -90,7 +90,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
   };
 
   return (
-    <section id="home" className="relative min-h-[92vh] sm:min-h-[95vh] flex flex-col justify-between bg-[#211A14]">
+    <section id="home" className="relative min-h-[92vh] min-h-[92svh] sm:min-h-[95vh] flex flex-col justify-between bg-[#211A14]">
       {/* Cinematic Parallax & Ken Burns Background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
