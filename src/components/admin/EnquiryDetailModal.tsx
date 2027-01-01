@@ -115,6 +115,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
   const [paidAmount, setPaidAmount] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<'Pending' | 'Partial' | 'Paid'>('Pending');
   const [billingNotes, setBillingNotes] = useState('');
+  const [billPreviewOpen, setBillPreviewOpen] = useState(false);
 
   // Driver Duty Slip state
   const [slipDriverName, setSlipDriverName] = useState('');
@@ -269,6 +270,7 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
     if (enquiryId) {
       setActiveTab(initialTab);
       setBillingStep('duty-slip');
+      setBillPreviewOpen(false);
       loadDetail(enquiryId);
     } else {
       setEnquiry(null);
@@ -1329,6 +1331,14 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setBillPreviewOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#E2D6C3] bg-[#FAF6F0] text-[#211A14] hover:bg-[#E9D3B3]/40 text-xs font-semibold cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#C49A65]" />
+                      <span>{billPreviewOpen ? 'Hide Preview' : 'Bill Preview'}</span>
+                    </button>
                     {billing && (
                       <button
                         type="button"
@@ -1348,6 +1358,165 @@ export const EnquiryDetailModal: React.FC<EnquiryDetailModalProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {billPreviewOpen && (
+                  <div className="mt-4 rounded-2xl border-2 border-[#C49A65] bg-white overflow-hidden shadow-md text-xs">
+                    {/* Branded Invoice Header */}
+                    <div className="bg-[#211A14] text-[#FAF6F0] p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-display font-bold text-base tracking-wide">
+                          {settings.brandName || 'CARINN SERVICES'}
+                        </p>
+                        <p className="text-[10px] tracking-[0.18em] uppercase text-[#E9D3B3]">
+                          {settings.tagline || 'CARE FOR EVERY RIDE'} · {settings.coverage || 'PAN India'}
+                        </p>
+                        <p className="text-[11px] text-[#FAF6F0]/75 mt-0.5">
+                          {settings.phone} · {settings.primaryEmail}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#C49A65]">
+                          {billing ? 'Trip Invoice' : 'Bill Preview (Draft)'}
+                        </p>
+                        <p className="font-bold text-sm">{billing?.invoiceNumber || 'DRAFT-PREVIEW'}</p>
+                        <p className="text-[11px] text-[#E9D3B3]">
+                          Date: {(billing?.updatedAt || new Date().toISOString()).slice(0, 10)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-4 space-y-4">
+                      {/* Customer & Trip Summary */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[#FAF6F0] border border-[#E2D6C3]">
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Customer & Booking
+                          </p>
+                          <p className="font-bold text-[#211A14]">
+                            {enquiry.customerName} ({enquiry.id})
+                          </p>
+                          <p className="text-slate-600">{enquiry.customerMobile}</p>
+                          <p className="text-slate-600 break-all">{enquiry.customerEmail || '—'}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Journey & Vehicle
+                          </p>
+                          <p className="font-semibold text-[#211A14]">
+                            {enquiry.pickupLocation || 'TBD'} → {enquiry.dropLocation || 'TBD'}
+                          </p>
+                          <p className="text-slate-600">
+                            {enquiry.pickupDate || 'Flexible'} {enquiry.pickupTime || ''}
+                          </p>
+                          <p className="text-slate-600">
+                            {enquiry.assignedVehicleModel || enquiry.vehicleName}
+                            {enquiry.carRegistrationNumber ? ` [${enquiry.carRegistrationNumber}]` : ''}
+                            {enquiry.driverName ? ` · Driver: ${enquiry.driverName}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Duty Slip Summary */}
+                      {dutySlips.length > 0 && (
+                        <div className="p-3 rounded-xl border border-[#E2D6C3] space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Duty Slip Summary
+                          </p>
+                          {dutySlips.map((s) => (
+                            <p key={s.id} className="text-slate-700">
+                              <strong>{s.slipNumber}</strong> · {s.driverName} ({s.vehicleNumber}) · KM:{' '}
+                              {s.startKm} → {s.endKm} ({s.totalKm} km) · {s.startTime || '—'} to{' '}
+                              {s.endTime || '—'}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Charges Breakdown */}
+                      <div className="border border-[#E2D6C3] rounded-xl overflow-hidden">
+                        <div className="bg-[#FAF6F0] px-3 py-2 font-bold text-[#211A14] flex justify-between border-b border-[#E2D6C3]">
+                          <span>Charge Description</span>
+                          <span>Amount (₹)</span>
+                        </div>
+                        <div className="divide-y divide-[#E2D6C3]/60">
+                          {(
+                            [
+                              ['Base Charge', baseCharge],
+                              ['Extra KM Charge', extraKmCharge],
+                              ['Extra Hour Charge', extraHourCharge],
+                              ['Toll & Parking', tollParking],
+                              ['Other Charges', otherCharges],
+                              ['Tax / GST', taxAmount],
+                              ['Discount', -billingDiscount],
+                            ] as Array<[string, number]>
+                          )
+                            .filter(([label, amt]) => amt !== 0 || label === 'Base Charge')
+                            .map(([label, amt]) => (
+                              <div key={label} className="px-3 py-2 flex justify-between text-slate-700">
+                                <span>{label}</span>
+                                <span className="font-semibold">
+                                  {amt < 0 ? '-' : ''}₹{Math.abs(amt).toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                            ))}
+                        </div>
+                        <div className="bg-[#FAF6F0] px-3 py-2.5 border-t border-[#C49A65]/40 space-y-1">
+                          <div className="flex justify-between font-bold text-sm text-[#211A14]">
+                            <span>Invoice Total</span>
+                            <span>₹{calculatedInvoiceTotal.toLocaleString('en-IN')}</span>
+                          </div>
+                          <div className="flex justify-between text-slate-600">
+                            <span>Paid Amount</span>
+                            <span>₹{paidAmount.toLocaleString('en-IN')}</span>
+                          </div>
+                          <div className="flex justify-between font-bold text-amber-800">
+                            <span>Balance Due ({paymentStatus})</span>
+                            <span>
+                              ₹{Math.max(0, calculatedInvoiceTotal - paidAmount).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {billingNotes && (
+                        <p className="text-[11px] text-slate-600">
+                          <strong>Notes:</strong> {billingNotes}
+                        </p>
+                      )}
+
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const previewRecord = billing || {
+                              id: 'PREVIEW',
+                              bookingId: enquiry.id,
+                              invoiceNumber: 'DRAFT-PREVIEW',
+                              baseCharge,
+                              extraKmCharge,
+                              extraHourCharge,
+                              tollParking,
+                              otherCharges,
+                              discount: billingDiscount,
+                              taxAmount,
+                              totalAmount: calculatedInvoiceTotal,
+                              paidAmount,
+                              paymentStatus,
+                              notes: billingNotes,
+                              updatedBy: 'admin',
+                              updatedAt: new Date().toISOString(),
+                            };
+                            downloadBillingInvoicePdf(enquiry, previewRecord, dutySlips, settings);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C49A65] hover:bg-[#d3aa74] text-[#211A14] font-semibold cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>Download PDF</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </form>
               )}
 
