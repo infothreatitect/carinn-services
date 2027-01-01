@@ -332,6 +332,101 @@ export const api = {
       body: JSON.stringify({ fileBase64, filename, defaultVendorName }),
     }),
 
+  // Vendor Tariff Sheet (Pan India Basis)
+  v2VendorTariffList: (search = '', city = '') => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (city) params.set('city', city);
+    const qs = params.toString();
+    return request<
+      Array<{
+        id: string;
+        srNo: number;
+        city: string;
+        vehicleType: string;
+        localFullDay: string;
+        localExtraKm: string;
+        localExtraHrs: string;
+        localNightCharge: string;
+        outstationFullDay: string;
+        outstationPerKm: string;
+        driverAllowance: string;
+        remarks: string;
+      }>
+    >(`/api/admin/v2/vendor-tariff${qs ? `?${qs}` : ''}`);
+  },
+
+  v2VendorTariffSeed: (
+    rows: Array<{
+      id: string;
+      srNo: number;
+      city: string;
+      vehicleType: string;
+      localFullDay: string;
+      localExtraKm: string;
+      localExtraHrs: string;
+      localNightCharge: string;
+      outstationFullDay: string;
+      outstationPerKm: string;
+      driverAllowance: string;
+      remarks: string;
+    }>
+  ) =>
+    request<{ seeded: boolean; rows: unknown[] }>('/api/admin/v2/vendor-tariff/seed', {
+      method: 'POST',
+      body: JSON.stringify({ rows }),
+    }),
+
+  v2VendorTariffCreate: (payload: {
+    srNo: number;
+    city: string;
+    vehicleType: string;
+    localFullDay: string;
+    localExtraKm: string;
+    localExtraHrs: string;
+    localNightCharge: string;
+    outstationFullDay: string;
+    outstationPerKm: string;
+    driverAllowance: string;
+    remarks: string;
+  }) =>
+    request('/api/admin/v2/vendor-tariff', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  v2VendorTariffUpdate: (
+    id: string,
+    payload: {
+      srNo: number;
+      city: string;
+      vehicleType: string;
+      localFullDay: string;
+      localExtraKm: string;
+      localExtraHrs: string;
+      localNightCharge: string;
+      outstationFullDay: string;
+      outstationPerKm: string;
+      driverAllowance: string;
+      remarks: string;
+    }
+  ) =>
+    request(`/api/admin/v2/vendor-tariff/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  v2VendorTariffDelete: (id: string) =>
+    request<{ ok: boolean }>(`/api/admin/v2/vendor-tariff/${id}`, {
+      method: 'DELETE',
+    }),
+
+  v2VendorTariffImport: (fileBase64: string) =>
+    request<{ importedCount: number }>('/api/admin/v2/vendor-tariff/import', {
+      method: 'POST',
+      body: JSON.stringify({ fileBase64 }),
+    }),
+
   v2ApplyPricing: (
     id: string,
     payload: {

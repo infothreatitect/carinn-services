@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Download,
+  FileSpreadsheet,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -38,6 +39,7 @@ import { Modal } from '../ui/Modal';
 import { EnquiryDetailModal } from './EnquiryDetailModal';
 import { RateManagementView } from './RateManagementView';
 import { VendorRateManagementView } from './VendorRateManagementView';
+import { VendorTariffView } from './VendorTariffView';
 import { QuotationsView } from './QuotationsView';
 import { exportEnquiriesToCsv } from '../../utils/quotationPdf';
 
@@ -49,6 +51,7 @@ type AdminSection =
   | 'vehicles'
   | 'rates'
   | 'vendor-rates'
+  | 'vendor-tariff'
   | 'reports'
   | 'notifications'
   | 'settings';
@@ -515,6 +518,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
     { id: 'vehicles', label: 'Vehicle Management', icon: Car },
     { id: 'rates', label: 'Rate Management', icon: Calculator },
     { id: 'vendor-rates', label: 'Vendor Rates', icon: Building2 },
+    { id: 'vendor-tariff', label: 'Vendor Tariff Sheet', icon: FileSpreadsheet },
     { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -1276,6 +1280,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
         {section === 'rates' && <RateManagementView />}
 
         {section === 'vendor-rates' && <VendorRateManagementView cities={cities} />}
+
+        {section === 'vendor-tariff' && <VendorTariffView />}
 
         {/* 6. REPORTS & ANALYTICS */}
         {section === 'reports' && (

@@ -357,6 +357,23 @@ export function initDatabase() {
         updatedBy TEXT NOT NULL,
         updatedAt TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS vendor_tariff_rows (
+        id TEXT PRIMARY KEY,
+        srNo INTEGER NOT NULL DEFAULT 0,
+        city TEXT NOT NULL,
+        vehicleType TEXT NOT NULL,
+        localFullDay TEXT,
+        localExtraKm TEXT,
+        localExtraHrs TEXT,
+        localNightCharge TEXT,
+        outstationFullDay TEXT,
+        outstationPerKm TEXT,
+        driverAllowance TEXT,
+        remarks TEXT,
+        updatedBy TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      );
     `);
 
     try {

@@ -733,6 +733,245 @@ export function createV2Router(requireAdmin, asyncHandler) {
     });
   }));
 
+  // VENDOR TARIFF SHEET (PAN INDIA BASIS - DESTINATION TRAVELS FORMAT)
+  router.get('/vendor-tariff', asyncHandler(async (req, res) => {
+    const search = String(req.query.search || '').trim();
+    const city = String(req.query.city || '').trim();
+    const where = [];
+    const args = [];
+    if (search) {
+      const q = `%${search}%`;
+      where.push('(city LIKE ? OR vehicleType LIKE ? OR remarks LIKE ?)');
+      args.push(q, q, q);
+    }
+    if (city) {
+      where.push('LOWER(city) = ?');
+      args.push(city.toLowerCase());
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = await dbAll(
+      `SELECT * FROM vendor_tariff_rows ${whereSql} ORDER BY srNo ASC, id ASC`,
+      args
+    );
+    res.json(rows);
+  }));
+
+  router.post('/vendor-tariff/seed', asyncHandler(async (req, res) => {
+    const { rows = [] } = req.body || {};
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: 'Rows array is required' });
+    }
+    const existing = await dbGet('SELECT COUNT(*) AS cnt FROM vendor_tariff_rows');
+    if (Number(existing?.cnt || 0) > 0) {
+      const current = await dbAll('SELECT * FROM vendor_tariff_rows ORDER BY srNo ASC, id ASC');
+      return res.json({ seeded: false, rows: current });
+    }
+    const nowIso = new Date().toISOString();
+    await dbTransaction(async (tx) => {
+      for (const r of rows) {
+        await tx.run(
+          `INSERT INTO vendor_tariff_rows (
+            id, srNo, city, vehicleType, localFullDay, localExtraKm, localExtraHrs,
+            localNightCharge, outstationFullDay, outstationPerKm, driverAllowance,
+            remarks, updatedBy, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            String(r.id || genCode('VT')),
+            Number(r.srNo) || 0,
+            String(r.city || ''),
+            String(r.vehicleType || ''),
+            String(r.localFullDay || ''),
+            String(r.localExtraKm || ''),
+            String(r.localExtraHrs || ''),
+            String(r.localNightCharge || ''),
+            String(r.outstationFullDay || ''),
+            String(r.outstationPerKm || ''),
+            String(r.driverAllowance || ''),
+            String(r.remarks || ''),
+            req.admin.username,
+            nowIso,
+          ]
+        );
+      }
+    });
+    const inserted = await dbAll('SELECT * FROM vendor_tariff_rows ORDER BY srNo ASC, id ASC');
+    res.status(201).json({ seeded: true, rows: inserted });
+  }));
+
+  router.post('/vendor-tariff', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const city = String(b.city || '').trim();
+    const vehicleType = String(b.vehicleType || '').trim();
+    if (!city || !vehicleType) {
+      return res.status(400).json({ error: 'City and Type Of Vehicle are required' });
+    }
+    const id = genCode('VT');
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO vendor_tariff_rows (
+        id, srNo, city, vehicleType, localFullDay, localExtraKm, localExtraHrs,
+        localNightCharge, outstationFullDay, outstationPerKm, driverAllowance,
+        remarks, updatedBy, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        Number(b.srNo) || 0,
+        city,
+        vehicleType,
+        String(b.localFullDay || ''),
+        String(b.localExtraKm || ''),
+        String(b.localExtraHrs || ''),
+        String(b.localNightCharge || ''),
+        String(b.outstationFullDay || ''),
+        String(b.outstationPerKm || ''),
+        String(b.driverAllowance || ''),
+        String(b.remarks || ''),
+        req.admin.username,
+        nowIso,
+      ]
+    );
+    const created = await dbGet('SELECT * FROM vendor_tariff_rows WHERE id = ?', [id]);
+    res.status(201).json(created);
+  }));
+
+  router.put('/vendor-tariff/:id', asyncHandler(async (req, res) => {
+    const existing = await dbGet('SELECT * FROM vendor_tariff_rows WHERE id = ?', [req.params.id]);
+    if (!existing) return res.status(404).json({ error: 'Tariff row not found' });
+    const b = req.body || {};
+    const city = String(b.city ?? existing.city).trim();
+    const vehicleType = String(b.vehicleType ?? existing.vehicleType).trim();
+    if (!city || !vehicleType) {
+      return res.status(400).json({ error: 'City and Type Of Vehicle are required' });
+    }
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `UPDATE vendor_tariff_rows
+       SET srNo = ?, city = ?, vehicleType = ?, localFullDay = ?, localExtraKm = ?,
+           localExtraHrs = ?, localNightCharge = ?, outstationFullDay = ?,
+           outstationPerKm = ?, driverAllowance = ?, remarks = ?, updatedBy = ?, updatedAt = ?
+       WHERE id = ?`,
+      [
+        Number(b.srNo ?? existing.srNo) || 0,
+        city,
+        vehicleType,
+        String(b.localFullDay ?? existing.localFullDay ?? ''),
+        String(b.localExtraKm ?? existing.localExtraKm ?? ''),
+        String(b.localExtraHrs ?? existing.localExtraHrs ?? ''),
+        String(b.localNightCharge ?? existing.localNightCharge ?? ''),
+        String(b.outstationFullDay ?? existing.outstationFullDay ?? ''),
+        String(b.outstationPerKm ?? existing.outstationPerKm ?? ''),
+        String(b.driverAllowance ?? existing.driverAllowance ?? ''),
+        String(b.remarks ?? existing.remarks ?? ''),
+        req.admin.username,
+        nowIso,
+        req.params.id,
+      ]
+    );
+    const updated = await dbGet('SELECT * FROM vendor_tariff_rows WHERE id = ?', [req.params.id]);
+    res.json(updated);
+  }));
+
+  router.delete('/vendor-tariff/:id', asyncHandler(async (req, res) => {
+    const result = await dbRun('DELETE FROM vendor_tariff_rows WHERE id = ?', [req.params.id]);
+    if (result.changes === 0) return res.status(404).json({ error: 'Tariff row not found' });
+    res.json({ ok: true });
+  }));
+
+  router.post('/vendor-tariff/import', asyncHandler(async (req, res) => {
+    const { fileBase64 } = req.body || {};
+    if (!fileBase64) return res.status(400).json({ error: 'File data is required' });
+
+    const buf = Buffer.from(String(fileBase64), 'base64');
+    if (buf.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'File size must be under 5 MB' });
+    }
+
+    let wb;
+    try {
+      wb = XLSX.read(buf, { type: 'buffer' });
+    } catch {
+      return res.status(400).json({ error: 'Unable to parse Excel file' });
+    }
+
+    const sheetName = wb.SheetNames.includes('Rate') ? 'Rate' : wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    let startIdx = 0;
+    for (let i = 0; i < Math.min(raw.length, 15); i++) {
+      const joined = raw[i].map((c) => String(c).toLowerCase()).join(' ');
+      if (joined.includes('full day') || joined.includes('extra km')) {
+        startIdx = i + 1;
+        break;
+      }
+    }
+
+    let curSr = 0;
+    let curCity = '';
+    const parsed = [];
+    for (let i = startIdx; i < raw.length; i++) {
+      const r = raw[i];
+      const a = String(r[0] ?? '').trim();
+      const b = String(r[1] ?? '').trim();
+      const c = String(r[2] ?? '').trim();
+      if (a.toLowerCase().startsWith('notes')) break;
+      if (!c) continue;
+      if (a && !isNaN(Number(a))) curSr = Number(a);
+      if (b) curCity = b;
+      const val = (idx) => String(r[idx] ?? '').trim();
+      parsed.push({
+        id: `VT-${String(parsed.length + 1).padStart(3, '0')}-${crypto.randomBytes(2).toString('hex')}`,
+        srNo: curSr,
+        city: curCity,
+        vehicleType: c,
+        localFullDay: val(3),
+        localExtraKm: val(4),
+        localExtraHrs: val(5),
+        localNightCharge: val(6),
+        outstationFullDay: val(7),
+        outstationPerKm: val(8),
+        driverAllowance: val(9),
+        remarks: val(10),
+      });
+    }
+
+    if (parsed.length === 0) {
+      return res.status(400).json({ error: 'No valid tariff rows found in Excel sheet' });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbTransaction(async (tx) => {
+      await tx.run('DELETE FROM vendor_tariff_rows');
+      for (const rec of parsed) {
+        await tx.run(
+          `INSERT INTO vendor_tariff_rows (
+            id, srNo, city, vehicleType, localFullDay, localExtraKm, localExtraHrs,
+            localNightCharge, outstationFullDay, outstationPerKm, driverAllowance,
+            remarks, updatedBy, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            rec.id,
+            rec.srNo,
+            rec.city,
+            rec.vehicleType,
+            rec.localFullDay,
+            rec.localExtraKm,
+            rec.localExtraHrs,
+            rec.localNightCharge,
+            rec.outstationFullDay,
+            rec.outstationPerKm,
+            rec.driverAllowance,
+            rec.remarks,
+            req.admin.username,
+            nowIso,
+          ]
+        );
+      }
+    });
+
+    res.status(201).json({ importedCount: parsed.length });
+  }));
+
   // WORKFLOW STATUS & NOTES UPDATE
   router.patch('/enquiries/:id/workflow', asyncHandler(async (req, res) => {
     const enquiry = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
@@ -1053,6 +1292,245 @@ export function createV2Router(requireAdmin, asyncHandler) {
       importedCount: recordsToInsert.length,
       skippedCount: rows.length - recordsToInsert.length,
     });
+  }));
+
+  // VENDOR TARIFF SHEET (PAN INDIA BASIS - DESTINATION TRAVELS FORMAT)
+  router.get('/vendor-tariff', asyncHandler(async (req, res) => {
+    const search = String(req.query.search || '').trim();
+    const city = String(req.query.city || '').trim();
+    const where = [];
+    const args = [];
+    if (search) {
+      const q = `%${search}%`;
+      where.push('(city LIKE ? OR vehicleType LIKE ? OR remarks LIKE ?)');
+      args.push(q, q, q);
+    }
+    if (city) {
+      where.push('LOWER(city) = ?');
+      args.push(city.toLowerCase());
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = await dbAll(
+      `SELECT * FROM vendor_tariff_rows ${whereSql} ORDER BY srNo ASC, id ASC`,
+      args
+    );
+    res.json(rows);
+  }));
+
+  router.post('/vendor-tariff/seed', asyncHandler(async (req, res) => {
+    const { rows = [] } = req.body || {};
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: 'Rows array is required' });
+    }
+    const existing = await dbGet('SELECT COUNT(*) AS cnt FROM vendor_tariff_rows');
+    if (Number(existing?.cnt || 0) > 0) {
+      const current = await dbAll('SELECT * FROM vendor_tariff_rows ORDER BY srNo ASC, id ASC');
+      return res.json({ seeded: false, rows: current });
+    }
+    const nowIso = new Date().toISOString();
+    await dbTransaction(async (tx) => {
+      for (const r of rows) {
+        await tx.run(
+          `INSERT INTO vendor_tariff_rows (
+            id, srNo, city, vehicleType, localFullDay, localExtraKm, localExtraHrs,
+            localNightCharge, outstationFullDay, outstationPerKm, driverAllowance,
+            remarks, updatedBy, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            String(r.id || genCode('VT')),
+            Number(r.srNo) || 0,
+            String(r.city || ''),
+            String(r.vehicleType || ''),
+            String(r.localFullDay || ''),
+            String(r.localExtraKm || ''),
+            String(r.localExtraHrs || ''),
+            String(r.localNightCharge || ''),
+            String(r.outstationFullDay || ''),
+            String(r.outstationPerKm || ''),
+            String(r.driverAllowance || ''),
+            String(r.remarks || ''),
+            req.admin.username,
+            nowIso,
+          ]
+        );
+      }
+    });
+    const inserted = await dbAll('SELECT * FROM vendor_tariff_rows ORDER BY srNo ASC, id ASC');
+    res.status(201).json({ seeded: true, rows: inserted });
+  }));
+
+  router.post('/vendor-tariff', asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const city = String(b.city || '').trim();
+    const vehicleType = String(b.vehicleType || '').trim();
+    if (!city || !vehicleType) {
+      return res.status(400).json({ error: 'City and Type Of Vehicle are required' });
+    }
+    const id = genCode('VT');
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `INSERT INTO vendor_tariff_rows (
+        id, srNo, city, vehicleType, localFullDay, localExtraKm, localExtraHrs,
+        localNightCharge, outstationFullDay, outstationPerKm, driverAllowance,
+        remarks, updatedBy, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        Number(b.srNo) || 0,
+        city,
+        vehicleType,
+        String(b.localFullDay || ''),
+        String(b.localExtraKm || ''),
+        String(b.localExtraHrs || ''),
+        String(b.localNightCharge || ''),
+        String(b.outstationFullDay || ''),
+        String(b.outstationPerKm || ''),
+        String(b.driverAllowance || ''),
+        String(b.remarks || ''),
+        req.admin.username,
+        nowIso,
+      ]
+    );
+    const created = await dbGet('SELECT * FROM vendor_tariff_rows WHERE id = ?', [id]);
+    res.status(201).json(created);
+  }));
+
+  router.put('/vendor-tariff/:id', asyncHandler(async (req, res) => {
+    const existing = await dbGet('SELECT * FROM vendor_tariff_rows WHERE id = ?', [req.params.id]);
+    if (!existing) return res.status(404).json({ error: 'Tariff row not found' });
+    const b = req.body || {};
+    const city = String(b.city ?? existing.city).trim();
+    const vehicleType = String(b.vehicleType ?? existing.vehicleType).trim();
+    if (!city || !vehicleType) {
+      return res.status(400).json({ error: 'City and Type Of Vehicle are required' });
+    }
+    const nowIso = new Date().toISOString();
+    await dbRun(
+      `UPDATE vendor_tariff_rows
+       SET srNo = ?, city = ?, vehicleType = ?, localFullDay = ?, localExtraKm = ?,
+           localExtraHrs = ?, localNightCharge = ?, outstationFullDay = ?,
+           outstationPerKm = ?, driverAllowance = ?, remarks = ?, updatedBy = ?, updatedAt = ?
+       WHERE id = ?`,
+      [
+        Number(b.srNo ?? existing.srNo) || 0,
+        city,
+        vehicleType,
+        String(b.localFullDay ?? existing.localFullDay ?? ''),
+        String(b.localExtraKm ?? existing.localExtraKm ?? ''),
+        String(b.localExtraHrs ?? existing.localExtraHrs ?? ''),
+        String(b.localNightCharge ?? existing.localNightCharge ?? ''),
+        String(b.outstationFullDay ?? existing.outstationFullDay ?? ''),
+        String(b.outstationPerKm ?? existing.outstationPerKm ?? ''),
+        String(b.driverAllowance ?? existing.driverAllowance ?? ''),
+        String(b.remarks ?? existing.remarks ?? ''),
+        req.admin.username,
+        nowIso,
+        req.params.id,
+      ]
+    );
+    const updated = await dbGet('SELECT * FROM vendor_tariff_rows WHERE id = ?', [req.params.id]);
+    res.json(updated);
+  }));
+
+  router.delete('/vendor-tariff/:id', asyncHandler(async (req, res) => {
+    const result = await dbRun('DELETE FROM vendor_tariff_rows WHERE id = ?', [req.params.id]);
+    if (result.changes === 0) return res.status(404).json({ error: 'Tariff row not found' });
+    res.json({ ok: true });
+  }));
+
+  router.post('/vendor-tariff/import', asyncHandler(async (req, res) => {
+    const { fileBase64 } = req.body || {};
+    if (!fileBase64) return res.status(400).json({ error: 'File data is required' });
+
+    const buf = Buffer.from(String(fileBase64), 'base64');
+    if (buf.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'File size must be under 5 MB' });
+    }
+
+    let wb;
+    try {
+      wb = XLSX.read(buf, { type: 'buffer' });
+    } catch {
+      return res.status(400).json({ error: 'Unable to parse Excel file' });
+    }
+
+    const sheetName = wb.SheetNames.includes('Rate') ? 'Rate' : wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    let startIdx = 0;
+    for (let i = 0; i < Math.min(raw.length, 15); i++) {
+      const joined = raw[i].map((c) => String(c).toLowerCase()).join(' ');
+      if (joined.includes('full day') || joined.includes('extra km')) {
+        startIdx = i + 1;
+        break;
+      }
+    }
+
+    let curSr = 0;
+    let curCity = '';
+    const parsed = [];
+    for (let i = startIdx; i < raw.length; i++) {
+      const r = raw[i];
+      const a = String(r[0] ?? '').trim();
+      const b = String(r[1] ?? '').trim();
+      const c = String(r[2] ?? '').trim();
+      if (a.toLowerCase().startsWith('notes')) break;
+      if (!c) continue;
+      if (a && !isNaN(Number(a))) curSr = Number(a);
+      if (b) curCity = b;
+      const val = (idx) => String(r[idx] ?? '').trim();
+      parsed.push({
+        id: `VT-${String(parsed.length + 1).padStart(3, '0')}-${crypto.randomBytes(2).toString('hex')}`,
+        srNo: curSr,
+        city: curCity,
+        vehicleType: c,
+        localFullDay: val(3),
+        localExtraKm: val(4),
+        localExtraHrs: val(5),
+        localNightCharge: val(6),
+        outstationFullDay: val(7),
+        outstationPerKm: val(8),
+        driverAllowance: val(9),
+        remarks: val(10),
+      });
+    }
+
+    if (parsed.length === 0) {
+      return res.status(400).json({ error: 'No valid tariff rows found in Excel sheet' });
+    }
+
+    const nowIso = new Date().toISOString();
+    await dbTransaction(async (tx) => {
+      await tx.run('DELETE FROM vendor_tariff_rows');
+      for (const rec of parsed) {
+        await tx.run(
+          `INSERT INTO vendor_tariff_rows (
+            id, srNo, city, vehicleType, localFullDay, localExtraKm, localExtraHrs,
+            localNightCharge, outstationFullDay, outstationPerKm, driverAllowance,
+            remarks, updatedBy, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            rec.id,
+            rec.srNo,
+            rec.city,
+            rec.vehicleType,
+            rec.localFullDay,
+            rec.localExtraKm,
+            rec.localExtraHrs,
+            rec.localNightCharge,
+            rec.outstationFullDay,
+            rec.outstationPerKm,
+            rec.driverAllowance,
+            rec.remarks,
+            req.admin.username,
+            nowIso,
+          ]
+        );
+      }
+    });
+
+    res.status(201).json({ importedCount: parsed.length });
   }));
 
   router.post('/rates/calculate', asyncHandler(async (req, res) => {
