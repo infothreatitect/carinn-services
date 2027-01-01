@@ -399,7 +399,7 @@ export const BookingModal: React.FC = () => {
                         </span>
                       )}
                     </label>
-                    <label className="flex flex-col gap-1.5">
+                    <label className="flex flex-col gap-1.5 min-w-0">
                       <span className="text-xs font-semibold text-[#493323]">Pickup Date *</span>
                       <input
                         ref={pickupDateInputRef}
@@ -411,7 +411,7 @@ export const BookingModal: React.FC = () => {
                         value={bookingDraft.pickupDate}
                         onClick={() => openNativePicker(pickupDateInputRef.current)}
                         onChange={(e) => updateDraftField('pickupDate', e.target.value)}
-                        className={`rounded-xl bg-white border px-4 py-3 text-sm cursor-pointer focus:outline-none ${
+                        className={`block w-full min-w-0 max-w-full appearance-none rounded-xl bg-white border px-4 py-3 text-sm cursor-pointer focus:outline-none ${
                           fieldErrors.pickupDate
                             ? 'border-red-500 ring-1 ring-red-500/30'
                             : 'border-[#C49A65]/30 focus:border-[#C49A65]'
@@ -423,7 +423,7 @@ export const BookingModal: React.FC = () => {
                         </span>
                       )}
                     </label>
-                    <label className="flex flex-col gap-1.5">
+                    <label className="flex flex-col gap-1.5 min-w-0">
                       <span className="text-xs font-semibold text-[#493323]">Pickup Time *</span>
                       <input
                         ref={pickupTimeInputRef}
@@ -434,7 +434,7 @@ export const BookingModal: React.FC = () => {
                         value={bookingDraft.pickupTime}
                         onClick={() => openNativePicker(pickupTimeInputRef.current)}
                         onChange={(e) => updateDraftField('pickupTime', e.target.value)}
-                        className={`rounded-xl bg-white border px-4 py-3 text-sm cursor-pointer focus:outline-none ${
+                        className={`block w-full min-w-0 max-w-full appearance-none rounded-xl bg-white border px-4 py-3 text-sm cursor-pointer focus:outline-none ${
                           fieldErrors.pickupTime
                             ? 'border-red-500 ring-1 ring-red-500/30'
                             : 'border-[#C49A65]/30 focus:border-[#C49A65]'

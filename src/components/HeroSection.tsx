@@ -196,7 +196,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
           initial={prefersReduced ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.85, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-2xl bg-[#211A14]/78 backdrop-blur-xl border border-[#C49A65]/35 p-2.5 sm:p-3 shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
+          className="rounded-2xl bg-[#211A14]/78 backdrop-blur-xl border border-[#C49A65]/35 p-2.5 sm:p-3 shadow-[0_20px_50px_rgba(0,0,0,0.45)] overflow-hidden"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-2.5 items-end">
             <label className="flex flex-col gap-1 min-w-0">
@@ -239,7 +239,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 value={pickupDate}
                 onClick={() => openNativePicker(dateInputRef.current)}
                 onChange={(e) => setPickupDate(e.target.value)}
-                className="w-full h-[34px] rounded-lg bg-[#FAF6F0]/10 hover:bg-[#FAF6F0]/14 border border-[#C49A65]/25 px-2.5 text-xs text-[#FAF6F0] [color-scheme:dark] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/60 focus:border-[#C49A65]"
+                className="block w-full min-w-0 max-w-full appearance-none h-[34px] rounded-lg bg-[#FAF6F0]/10 hover:bg-[#FAF6F0]/14 border border-[#C49A65]/25 px-2.5 text-xs text-[#FAF6F0] [color-scheme:dark] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/60 focus:border-[#C49A65]"
               />
             </label>
 
@@ -254,7 +254,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreFleet }) => {
                 value={pickupTime}
                 onClick={() => openNativePicker(timeInputRef.current)}
                 onChange={(e) => setPickupTime(e.target.value)}
-                className="w-full h-[34px] rounded-lg bg-[#FAF6F0]/10 hover:bg-[#FAF6F0]/14 border border-[#C49A65]/25 px-2.5 text-xs text-[#FAF6F0] [color-scheme:dark] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/60 focus:border-[#C49A65]"
+                className="block w-full min-w-0 max-w-full appearance-none h-[34px] rounded-lg bg-[#FAF6F0]/10 hover:bg-[#FAF6F0]/14 border border-[#C49A65]/25 px-2.5 text-xs text-[#FAF6F0] [color-scheme:dark] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C49A65]/60 focus:border-[#C49A65]"
               />
             </label>
 

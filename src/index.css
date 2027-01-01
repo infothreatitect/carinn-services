@@ -26,6 +26,15 @@
   body {
     overflow-x: hidden;
   }
+
+  /* Prevent iOS Safari intrinsic min-width overflow on native date/time inputs */
+  input[type='date'],
+  input[type='time'] {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+  }
 }
 
 /* Luxury Glassmorphism Utilities */
